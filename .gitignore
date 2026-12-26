@@ -2,4 +2,12 @@ node_modules/
 dist/
 out/
 *.vsix
+.vscode-test/
 *.log
+.DS_Store
+coverage/
+.nyc_output/
+.cache/
+# generated artifacts fetched from CDN at build
+definitions/generated/
+mcp/src/generated/

@@ -1,34 +1,34 @@
 # AGENTS.md
 
-How an AI coding agent uses this SDK.
+Instruction file for coding agents (Claude Code, Claude Agent SDK, Cursor, etc.) working on or with this SDK.
 
-## Layout
+## Project orientation
 
-- `definitions/` — LuaLS addon. `library/<namespace>.lua` files are generated; do not edit them by hand.
-- `scripts/sync-definitions.mjs` — regenerates `definitions/library/` from a JSON manifest.
-- `vscode/` — VS Code extension that registers the definitions library with the Lua language server.
-- `mcp/` — MCP stdio server exposing the manifest as tools.
+This repo is the public SDK for the Avalanche Lua scripting API. The scripting engine itself lives in the (private) `avalan-cc/Avalanche-lua` + `Avalanche-Deadlock` repos; this SDK is purely authorship + tooling.
 
-## Typical workflow
+Three consumers:
+- **IDE** — LuaLS definitions (`definitions/`) + VS Code extension (`vscode/`).
+- **AI assistants** — MCP server (`mcp/`) with offline docs and live bridge tools.
+- **CLI** — Migrator (`migrator/`) for the v1→v2 shim window.
 
-1. Regenerate stubs when the API manifest changes: `pnpm sync path/to/lua_api.json`.
-   The script wipes and rewrites `definitions/library/`.
-2. Build the packages you touched: `pnpm --filter lua-sdk-vscode build`, `pnpm --filter @scoped/mcp-lua build`.
-3. Start the MCP server with `LUA_MANIFEST=path/to/lua_api.json node mcp/dist/index.js` (defaults to `./lua_api.json`).
+Nothing in `definitions/generated/` or `mcp/src/generated/` is hand-edited: CI regenerates them from the running DLL's shipped `api.json` manifest.
 
-## MCP tools
+## Rules
 
-| Tool | Input | Use it to |
-| --- | --- | --- |
-| `search_api` | `{ query, limit? }` | Find functions by name or description substring. |
-| `get_api` | `{ name }` | Fetch `namespace.function`, or a whole namespace. |
-| `get_doc` | `{ id }` | Fetch a guide by id. |
-| `check_script` | `{ path }` | Placeholder; currently always returns `ok: false`. |
-| `migrate_script` | `{ source }` | Rewrite legacy API names using `manifest.legacy`. |
+1. **Never commit generated files**, including LuaLS defs under `definitions/generated/` and manifest snapshots. CI re-produces them.
+2. **No shell execution** anywhere in the MCP server or VS Code extension. Named-pipe client only, JSON payloads only.
+3. **No outbound HTTP** except manifest fetch from the configured CDN URL.
+4. **Rate-limit live tools** (default 20 req/s per client). The live bridge enforces its own budget game-side; this is a courtesy bound on our side.
+5. **Script sandbox**: pin Lua 5.4; disable `io`, `os`, `package`, `debug` builtins for user scripts in LuaLS runtime config. All project scripts start with `-- @api 2`.
+6. **Writing a tool**: schema with zod; description includes the capability it requires and whether it needs the live bridge; read-only tools carry the auto-approve metadata.
 
-## Guidelines
+## v2 API shape
 
-- Look up an API with `search_api` / `get_api` before writing Lua that calls it; do not guess signatures.
-- Run `migrate_script` on older scripts before editing them.
-- The manifest is the single source of truth: change it, then re-run the sync, rather than editing generated output.
-- Nothing here makes network calls or spawns processes; keep it that way.
+Namespaces (lowercase, snake_case fns):
+`events`, `ui`, `render`, `entities`, `players`, `abilities`, `modifiers`, `world`, `usercmd`, `net`, `particles`, `panorama`, `schema`, `hero`, `sound`, `game`, `color`, `vec2`, `vec3`, `angle`, `timer`, `sys`, `fs`, `json`, `storage`, `http`, `hooks`, `log`, `anim`, `config`, `input`, `menu`, `script`.
+
+Legacy names (`ImGui.*`, `HERO_LIB.*`, `ChannelFire.*`, `Render.*`, `cm_create_move = ...`) are shimmed for 2 weeks after public announcement and removed on a dated commit after that. The migrator in this repo rewrites every legacy call it recognizes.
+
+## When to update this file
+
+Any time the SDK adds or removes a package, a rule above changes, or a cross-cutting constraint lands.

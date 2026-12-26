@@ -1,8 +1,22 @@
 {
-  "name": "LuaDefinitionsAddon",
+  "name": "avalanche-lua",
+  "words": ["avalanche"],
   "settings": {
     "Lua.runtime.version": "Lua 5.4",
-    "Lua.workspace.library": ["library"],
-    "Lua.diagnostics.globals": ["events", "render", "ui", "entity", "schema", "panorama", "cmd", "time", "console"]
+    "Lua.runtime.special": { "require": "require" },
+    "Lua.workspace.library": [ "generated" ],
+    "Lua.diagnostics.globals": [
+      "events", "ui", "render", "entities", "players", "abilities", "modifiers",
+      "world", "usercmd", "net", "particles", "panorama", "schema", "hero",
+      "sound", "game", "color", "vec2", "vec3", "angle", "timer", "sys", "fs",
+      "json", "storage", "http", "hooks", "log", "anim", "config", "input",
+      "menu", "script"
+    ],
+    "Lua.runtime.builtin": {
+      "io": "disable",
+      "os": "disable",
+      "package": "disable",
+      "debug": "disable"
+    }
   }
 }
