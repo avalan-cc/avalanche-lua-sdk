@@ -4,10 +4,16 @@
 //   The running DLL writes a JSON discovery file to `avalancheLua.pipeDiscoveryPath`.
 //   It contains at minimum:
 //     {
-//       "pipe":  "\\\\.\\pipe\\avalanche-live-<session-id>",
+//       "name":  "av-lb-<16 hex>",
 //       "token": "<per-session auth token>",
+//       "api_version": 2,
 //       "created": "<ISO-8601>"
 //     }
+//   A legacy `pipe` field holding the full `\\.\pipe\<name>` path is accepted
+//   for compatibility, but only its trailing segment is used and it is subject
+//   to the same strict validation as `name`. The connect target is always built
+//   locally as `\\.\pipe\<validated-name>` — a full path from the discovery
+//   file is never trusted.
 //
 // Wire protocol:
 //   Line-delimited JSON (each message ends with LF). The first line we send is the
@@ -20,9 +26,14 @@ import * as path from 'path';
 import * as os from 'os';
 import { EventEmitter } from 'events';
 
+export const BUNDLED_API_VERSION = 2;
+
+const PIPE_NAME_RE = /^av-lb-[0-9a-f]{16}$/;
+
 export interface DiscoveryRecord {
-    pipe: string;
+    name: string;
     token: string;
+    api_version: number;
     created?: string;
 }
 
@@ -59,14 +70,42 @@ export function expandEnvVars(input: string): string {
 export function readDiscovery(discoveryPath: string): DiscoveryRecord {
     const abs = path.normalize(expandEnvVars(discoveryPath));
     const raw = fs.readFileSync(abs, 'utf8');
-    const parsed = JSON.parse(raw) as Partial<DiscoveryRecord>;
-    if (typeof parsed.pipe !== 'string' || parsed.pipe.length === 0) {
-        throw new Error(`discovery file ${abs}: missing "pipe"`);
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+
+    // Accept either a `name` field (pipe name only) or extract the trailing
+    // segment from a legacy `pipe: "\\.\pipe\<x>"` path. Either way, the result
+    // is passed through the same strict validator before use.
+    let candidateName: string | undefined;
+    if (typeof parsed.name === 'string') {
+        candidateName = parsed.name;
+    } else if (typeof parsed.pipe === 'string') {
+        const m = /[\\/]([^\\/]+)$/.exec(parsed.pipe);
+        if (m) candidateName = m[1];
     }
+    if (typeof candidateName !== 'string' || !PIPE_NAME_RE.test(candidateName)) {
+        throw new Error(`discovery file ${abs}: invalid pipe name`);
+    }
+
     if (typeof parsed.token !== 'string' || parsed.token.length === 0) {
         throw new Error(`discovery file ${abs}: missing "token"`);
     }
-    return { pipe: parsed.pipe, token: parsed.token, created: parsed.created };
+
+    if (
+        typeof parsed.api_version !== 'number' ||
+        !Number.isInteger(parsed.api_version) ||
+        parsed.api_version <= 0
+    ) {
+        throw new Error(`discovery file ${abs}: missing or invalid "api_version"`);
+    }
+
+    const created = typeof parsed.created === 'string' ? parsed.created : undefined;
+
+    return {
+        name: candidateName,
+        token: parsed.token,
+        api_version: parsed.api_version,
+        created,
+    };
 }
 
 // Best-effort ACL sniff. NTFS ACLs are not exposed through `fs.statSync`, so this
@@ -122,8 +161,9 @@ export class LiveBridgeClient extends EventEmitter {
     async connect(): Promise<void> {
         if (this.connected) return;
         const discovery = readDiscovery(this.options.discoveryPath);
+        const pipeTarget = '\\\\.\\pipe\\' + discovery.name;
         await new Promise<void>((resolve, reject) => {
-            const sock = net.createConnection({ path: discovery.pipe });
+            const sock = net.createConnection({ path: pipeTarget });
             const onError = (err: Error) => {
                 sock.removeAllListeners();
                 reject(err);

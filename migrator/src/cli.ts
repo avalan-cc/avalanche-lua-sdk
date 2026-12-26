@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFileSync, writeFileSync, statSync, readdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, statSync, readdirSync, copyFileSync, existsSync } from 'node:fs';
 import { resolve, join, extname } from 'node:path';
 import { transform, type Report } from './transform.js';
 import { loadLegacyMap } from './legacyMap.js';
@@ -144,9 +144,10 @@ function main(): void {
             const changed = r.source !== src;
             outcomes.push({ path: file, changed, report: r.report });
             if (args.write && changed) {
-                copyFileSync(file, `${file}.bak`);
+                const backupPath = `${file}.bak`;
+                if (!existsSync(backupPath)) copyFileSync(file, backupPath);
                 writeFileSync(file, r.source);
-                process.stdout.write(`wrote ${file} (changes=${r.report.changes.length}, backup=${file}.bak)\n`);
+                process.stdout.write(`wrote ${file} (changes=${r.report.changes.length}, backup=${backupPath})\n`);
             } else if (args.dryRun) {
                 const n = r.report.changes.length;
                 if (n > 0) {

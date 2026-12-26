@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_run_lua';
 export const description = 'Live: execute a Lua snippet inside the game. Default scope "scratch" uses an isolated env that is discarded after the call; "persist" shares the user scripts env.';
@@ -15,9 +16,11 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
-    const res = await bridgeCall({
-        op: 'lua.run',
-        args: { source: input.source, scope: input.scope ?? 'scratch', timeout_ms: input.timeout_ms ?? 2000 },
-    });
+    const args = strictValidate(inputShape, input);
+    const timeoutMs = args.timeout_ms ?? 2000;
+    const res = await bridgeCall(
+        { op: 'lua.run', args: { source: args.source, scope: args.scope ?? 'scratch', timeout_ms: timeoutMs } },
+        timeoutMs,
+    );
     return res;
 }

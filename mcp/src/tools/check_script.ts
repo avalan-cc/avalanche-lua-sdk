@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { findFunction, loadManifest } from '../manifest.js';
 import type { Manifest } from '../manifest.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_check_script';
 export const description = 'Static-check a Lua source string against the cached Avalanche API manifest. No Lua stdlib assumptions: flags unknown "namespace.fn" calls, arity mismatches, use of deprecated functions and legacy-renamed symbols.';
@@ -117,9 +118,10 @@ function buildLegacyMap(manifest: Manifest): Map<string, string> {
 }
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     const manifest = await loadManifest();
-    const limit = input.limit ?? 100;
-    const stripped = stripCommentsAndStrings(input.source);
+    const limit = args.limit ?? 100;
+    const stripped = stripCommentsAndStrings(args.source);
     const diagnostics: Diagnostic[] = [];
     const legacy = buildLegacyMap(manifest);
 
@@ -132,8 +134,8 @@ export async function run(input: Input) {
         // Use the ORIGINAL source for arg text so strings and table literals count correctly.
         const openIdx = match.index + whole.indexOf('(');
         const closeIdx = match.index + whole.length - 1;
-        const argStr = input.source.slice(openIdx + 1, closeIdx);
-        const { line, col } = lineColAt(input.source, match.index);
+        const argStr = args.source.slice(openIdx + 1, closeIdx);
+        const { line, col } = lineColAt(args.source, match.index);
         const hit = findFunction(manifest, qualified);
         if (!hit) {
             if (manifest.namespaces.some(n => n.name === ns)) {

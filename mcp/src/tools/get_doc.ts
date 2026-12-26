@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { loadManifest } from '../manifest.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_get_doc';
 export const description = 'Fetch a guide or example from the manifest corpus. Pass a topic id ("hooks.intro") or a search string; closest title+tag match wins.';
@@ -23,9 +24,10 @@ function score(g: { id: string; title: string; tags?: string[] }, q: string): nu
 }
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     const manifest = await loadManifest();
-    const limit = input.limit ?? 5;
-    const topic = input.topic.trim();
+    const limit = args.limit ?? 5;
+    const topic = args.topic.trim();
     const guides = manifest.guides ?? [];
     const exact = guides.find(g => g.id === topic);
     if (exact) {

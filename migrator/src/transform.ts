@@ -1,4 +1,4 @@
-import { loadLegacyMap, escapeRegex, type LegacyMap } from './legacyMap.js';
+import { loadLegacyMap, escapeRegex, type LegacyMap, type ChannelSetter } from './legacyMap.js';
 import { ensureHeader } from './manifest.js';
 
 export type ChangeKind =
@@ -40,6 +40,14 @@ export interface TransformResult {
     report: Report;
 }
 
+export type SpanKind = 'code' | 'string' | 'comment';
+
+export interface Span {
+    start: number;
+    end: number;
+    kind: SpanKind;
+}
+
 function lineOfOffset(src: string, offset: number): number {
     let line = 1;
     for (let i = 0; i < offset && i < src.length; i++) if (src.charCodeAt(i) === 10) line++;
@@ -51,95 +59,213 @@ function stripOneLine(s: string): string {
     return (nl === -1 ? s : s.slice(0, nl)).replace(/\r$/, '').trim();
 }
 
-function applyNamespaceRenames(src: string, map: LegacyMap, changes: Change[]): string {
-    let out = src;
-    for (const rn of map.namespaces) {
-        const re = new RegExp(`(^|[^A-Za-z0-9_\\.])${escapeRegex(rn.old)}(?=\\.|\\s*[\\[\\(:])`, 'g');
-        out = out.replace(re, (_match, pre: string, offset: number) => {
-            changes.push({
-                line: lineOfOffset(out, offset),
-                kind: 'namespace_rename',
-                before: `${rn.old}`,
-                after: `${rn.new}`,
-            });
-            return `${pre}${rn.new}`;
-        });
+export function scanSpans(src: string): Span[] {
+    const spans: Span[] = [];
+    let i = 0;
+    let codeStart = 0;
+
+    const flushCode = (end: number): void => {
+        if (end > codeStart) spans.push({ start: codeStart, end, kind: 'code' });
+    };
+
+    while (i < src.length) {
+        const ch = src[i]!;
+
+        if (ch === '-' && src[i + 1] === '-') {
+            flushCode(i);
+            const start = i;
+            i += 2;
+            if (src[i] === '[') {
+                let eq = 0;
+                let j = i + 1;
+                while (j < src.length && src[j] === '=') { eq++; j++; }
+                if (src[j] === '[') {
+                    i = j + 1;
+                    const closer = ']' + '='.repeat(eq) + ']';
+                    const idx = src.indexOf(closer, i);
+                    i = idx === -1 ? src.length : idx + closer.length;
+                    spans.push({ start, end: i, kind: 'comment' });
+                    codeStart = i;
+                    continue;
+                }
+            }
+            const nl = src.indexOf('\n', i);
+            i = nl === -1 ? src.length : nl;
+            spans.push({ start, end: i, kind: 'comment' });
+            codeStart = i;
+            continue;
+        }
+
+        if (ch === '[') {
+            let eq = 0;
+            let j = i + 1;
+            while (j < src.length && src[j] === '=') { eq++; j++; }
+            if (src[j] === '[') {
+                flushCode(i);
+                const start = i;
+                i = j + 1;
+                const closer = ']' + '='.repeat(eq) + ']';
+                const idx = src.indexOf(closer, i);
+                i = idx === -1 ? src.length : idx + closer.length;
+                spans.push({ start, end: i, kind: 'string' });
+                codeStart = i;
+                continue;
+            }
+        }
+
+        if (ch === '"' || ch === "'") {
+            flushCode(i);
+            const start = i;
+            const quote = ch;
+            i++;
+            while (i < src.length) {
+                const c = src[i]!;
+                if (c === '\\') { i += 2; continue; }
+                if (c === '\n') break;
+                if (c === quote) { i++; break; }
+                i++;
+            }
+            spans.push({ start, end: i, kind: 'string' });
+            codeStart = i;
+            continue;
+        }
+
+        i++;
+    }
+
+    flushCode(src.length);
+    return spans;
+}
+
+function rewriteCodeSpans(src: string, fn: (codeText: string, codeStart: number) => string): string {
+    const spans = scanSpans(src);
+    let out = '';
+    for (const sp of spans) {
+        const slice = src.slice(sp.start, sp.end);
+        out += sp.kind === 'code' ? fn(slice, sp.start) : slice;
     }
     return out;
+}
+
+function applyNamespaceRenames(src: string, map: LegacyMap, changes: Change[]): string {
+    return rewriteCodeSpans(src, (chunk, chunkStart) => {
+        let out = chunk;
+        for (const rn of map.namespaces) {
+            const re = new RegExp(`(^|[^A-Za-z0-9_\\.])${escapeRegex(rn.old)}(?=\\.|\\s*[\\[\\(:])`, 'g');
+            out = out.replace(re, (_match, pre: string, offset: number) => {
+                changes.push({
+                    line: lineOfOffset(src, chunkStart + offset + pre.length),
+                    kind: 'namespace_rename',
+                    before: `${rn.old}`,
+                    after: `${rn.new}`,
+                });
+                return `${pre}${rn.new}`;
+            });
+        }
+        return out;
+    });
 }
 
 function applyUiRenames(src: string, map: LegacyMap, changes: Change[]): string {
-    let out = src;
-    for (const rn of map.ui_renames) {
-        const re = new RegExp(`(^|[^A-Za-z0-9_\\.])${escapeRegex(rn.old)}\\b`, 'g');
-        out = out.replace(re, (_m, pre: string, offset: number) => {
-            changes.push({
-                line: lineOfOffset(out, offset),
-                kind: 'ui_rename',
-                before: rn.old,
-                after: rn.new,
+    return rewriteCodeSpans(src, (chunk, chunkStart) => {
+        let out = chunk;
+        for (const rn of map.ui_renames) {
+            const re = new RegExp(`(^|[^A-Za-z0-9_\\.])${escapeRegex(rn.old)}\\b`, 'g');
+            out = out.replace(re, (_m, pre: string, offset: number) => {
+                changes.push({
+                    line: lineOfOffset(src, chunkStart + offset + pre.length),
+                    kind: 'ui_rename',
+                    before: rn.old,
+                    after: rn.new,
+                });
+                return `${pre}${rn.new}`;
             });
-            return `${pre}${rn.new}`;
-        });
-    }
-    return out;
+        }
+        return out;
+    });
+}
+
+interface SetterMatch {
+    cs: ChannelSetter;
+    start: number;
+    lead: string;
+    indent: string;
+    valueStart: number;
 }
 
 function applyChannelSetters(src: string, map: LegacyMap, changes: Change[], usedEvents: Set<string>): string {
-    let out = src;
-    for (const cs of map.channel_setters) {
-        const assignRe = new RegExp(`(^|\\n)([ \\t]*)${escapeRegex(cs.old)}\\s*=\\s*`, 'g');
-        out = out.replace(assignRe, (_m, lead: string, indent: string, offset: number) => {
-            usedEvents.add('events');
-            const before = `${cs.old} = ...`;
-            const after = `local ${cs.handle} = events.${cs.event}:on(...)`;
-            changes.push({
-                line: lineOfOffset(out, offset + lead.length),
-                kind: 'channel_setter',
-                before,
-                after,
-            });
-            return `${lead}${indent}local ${cs.handle} = events.${cs.event}:on(`;
-        });
+    const spans = scanSpans(src);
+    const matches: SetterMatch[] = [];
 
-        if (cs.unset) {
-            const unsetRe = new RegExp(`${escapeRegex(cs.unset)}\\s*\\(\\s*\\)`, 'g');
-            out = out.replace(unsetRe, (_m, offset: number) => {
-                changes.push({
-                    line: lineOfOffset(out, offset),
-                    kind: 'channel_unset',
-                    before: `${cs.unset}()`,
-                    after: `${cs.handle}:off()`,
+    for (const sp of spans) {
+        if (sp.kind !== 'code') continue;
+        const chunk = src.slice(sp.start, sp.end);
+        for (const cs of map.channel_setters) {
+            const re = new RegExp(`(^|\\n)([ \\t]*)${escapeRegex(cs.old)}\\s*=\\s*`, 'g');
+            let m: RegExpExecArray | null;
+            while ((m = re.exec(chunk)) !== null) {
+                const abs = sp.start + m.index;
+                const lead = m[1]!;
+                if (lead === '' && abs > 0 && src[abs - 1] !== '\n') continue;
+                matches.push({
+                    cs,
+                    start: abs,
+                    lead,
+                    indent: m[2]!,
+                    valueStart: abs + m[0].length,
                 });
-                return `${cs.handle}:off()`;
-            });
+            }
         }
     }
 
-    out = closeSetterAssignments(out);
-    return out;
-}
+    matches.sort((a, b) => a.start - b.start);
 
-function closeSetterAssignments(src: string): string {
-    const marker = /local\s+_[A-Za-z0-9_]+\s*=\s*events\.[A-Za-z0-9_]+:on\(/g;
     let out = '';
-    let i = 0;
-    let m: RegExpExecArray | null;
-    marker.lastIndex = 0;
-    while ((m = marker.exec(src)) !== null) {
-        const start = m.index + m[0].length;
-        out += src.slice(i, start);
-        const { consumed, closed } = consumeValueExpression(src, start);
+    let cursor = 0;
+    for (const match of matches) {
+        if (match.start < cursor) continue;
+        out += src.slice(cursor, match.start);
+        usedEvents.add('events');
+        const before = `${match.cs.old} = ...`;
+        const after = `local ${match.cs.handle} = events.${match.cs.event}:on(...)`;
+        changes.push({
+            line: lineOfOffset(src, match.start + match.lead.length),
+            kind: 'channel_setter',
+            before,
+            after,
+        });
+        out += `${match.lead}${match.indent}local ${match.cs.handle} = events.${match.cs.event}:on(`;
+        const { consumed, closed } = consumeValueExpression(src, match.valueStart);
         out += closed;
-        i = start + consumed;
-        marker.lastIndex = i;
+        cursor = match.valueStart + consumed;
     }
-    out += src.slice(i);
+    out += src.slice(cursor);
+
+    for (const cs of map.channel_setters) {
+        if (!cs.unset) continue;
+        const unsetName = cs.unset;
+        const handle = cs.handle;
+        out = rewriteCodeSpans(out, (chunk, chunkStart) => {
+            const unsetRe = new RegExp(`${escapeRegex(unsetName)}\\s*\\(\\s*\\)`, 'g');
+            return chunk.replace(unsetRe, (_m: string, offset: number) => {
+                changes.push({
+                    line: lineOfOffset(src, chunkStart + offset),
+                    kind: 'channel_unset',
+                    before: `${unsetName}()`,
+                    after: `${handle}:off()`,
+                });
+                return `${handle}:off()`;
+            });
+        });
+    }
+
     return out;
 }
 
 function consumeValueExpression(src: string, start: number): { consumed: number; closed: string } {
-    let depth = 0;
+    let bracketDepth = 0;
+    let blockDepth = 0;
+    let expectingDo = false;
     let i = start;
     let inString: '"' | "'" | null = null;
     let inLongBracket = false;
@@ -147,11 +273,22 @@ function consumeValueExpression(src: string, start: number): { consumed: number;
 
     const openers = '([{';
     const closers = ')]}';
-    const tokenEnders = /[,;\n]|\bend\b|\buntil\b|\belseif\b|\belse\b|\bthen\b|\bdo\b|\breturn\b/;
 
     const consumedSpan = (): string => {
         const inner = src.slice(start, i).replace(/[\s;]+$/, '');
         return inner + ')';
+    };
+
+    const isWordBoundary = (pos: number): boolean => {
+        if (pos < 0 || pos >= src.length) return true;
+        const c = src[pos]!;
+        return !/[A-Za-z0-9_]/.test(c);
+    };
+    const matchKeywordAt = (pos: number, kw: string): boolean => {
+        if (src.slice(pos, pos + kw.length) !== kw) return false;
+        if (!isWordBoundary(pos - 1)) return false;
+        if (!isWordBoundary(pos + kw.length)) return false;
+        return true;
     };
 
     while (i < src.length) {
@@ -176,6 +313,18 @@ function consumeValueExpression(src: string, start: number): { consumed: number;
             i++; continue;
         }
         if (ch === '-' && src[i + 1] === '-') {
+            if (src[i + 2] === '[') {
+                let eq = 0;
+                let j = i + 3;
+                while (j < src.length && src[j] === '=') { eq++; j++; }
+                if (src[j] === '[') {
+                    i = j + 1;
+                    const closer = ']' + '='.repeat(eq) + ']';
+                    const idx = src.indexOf(closer, i);
+                    i = idx === -1 ? src.length : idx + closer.length;
+                    continue;
+                }
+            }
             const nl = src.indexOf('\n', i);
             if (nl === -1) { i = src.length; break; }
             i = nl; continue;
@@ -192,16 +341,35 @@ function consumeValueExpression(src: string, start: number): { consumed: number;
                 continue;
             }
         }
-        if (openers.includes(ch)) { depth++; i++; continue; }
+        if (openers.includes(ch)) { bracketDepth++; i++; continue; }
         if (closers.includes(ch)) {
-            if (depth === 0) {
-                break;
-            }
-            depth--;
+            if (bracketDepth === 0 && blockDepth === 0) break;
+            if (bracketDepth > 0) bracketDepth--;
             i++;
             continue;
         }
-        if (depth === 0) {
+
+        if (/[A-Za-z_]/.test(ch) && isWordBoundary(i - 1)) {
+            if (matchKeywordAt(i, 'function')) { blockDepth++; expectingDo = false; i += 8; continue; }
+            if (matchKeywordAt(i, 'if')) { blockDepth++; expectingDo = false; i += 2; continue; }
+            if (matchKeywordAt(i, 'for')) { blockDepth++; expectingDo = true; i += 3; continue; }
+            if (matchKeywordAt(i, 'while')) { blockDepth++; expectingDo = true; i += 5; continue; }
+            if (matchKeywordAt(i, 'repeat')) { blockDepth++; expectingDo = false; i += 6; continue; }
+            if (matchKeywordAt(i, 'do')) {
+                if (expectingDo) { expectingDo = false; i += 2; continue; }
+                blockDepth++; i += 2; continue;
+            }
+            if (matchKeywordAt(i, 'end')) {
+                if (blockDepth > 0) { blockDepth--; i += 3; continue; }
+                break;
+            }
+            if (matchKeywordAt(i, 'until')) {
+                if (blockDepth > 0) { blockDepth--; i += 5; continue; }
+                break;
+            }
+        }
+
+        if (bracketDepth === 0 && blockDepth === 0) {
             if (ch === ',' || ch === ';') break;
             if (ch === '\n') {
                 const rest = src.slice(i + 1);
@@ -210,7 +378,6 @@ function consumeValueExpression(src: string, start: number): { consumed: number;
                 i++;
                 continue;
             }
-            if (tokenEnders.test(ch)) break;
         }
         i++;
     }
@@ -240,16 +407,24 @@ function ensureRequires(src: string, usedEvents: Set<string>, changes: Change[])
 }
 
 function findHeaderEnd(src: string): number {
-    const lines = src.split('\n');
-    let offset = 0;
-    for (const line of lines) {
-        if (/^\s*--/.test(line) || /^\s*$/.test(line)) {
-            offset += line.length + 1;
+    const spans = scanSpans(src);
+    let end = 0;
+    for (const sp of spans) {
+        if (sp.kind === 'comment') {
+            end = sp.end;
             continue;
+        }
+        if (sp.kind === 'code') {
+            const content = src.slice(sp.start, sp.end);
+            if (/^\s*$/.test(content)) {
+                end = sp.end;
+                continue;
+            }
+            break;
         }
         break;
     }
-    return Math.min(offset, src.length);
+    return Math.min(end, src.length);
 }
 
 function detectUsedNamespacesFromChanges(changes: Change[]): Set<string> {

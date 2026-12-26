@@ -9,7 +9,7 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import * as fs from 'fs';
-import { LiveBridgeClient, auditDiscoveryAcl } from './bridge';
+import { LiveBridgeClient, auditDiscoveryAcl, readDiscovery, BUNDLED_API_VERSION } from './bridge';
 import { LiveDiagnostics } from './diagnostics';
 
 const SANDBOXED_BUILTINS: readonly string[] = ['io', 'os', 'package', 'debug'];
@@ -113,6 +113,17 @@ async function ensureBridge(output: vscode.OutputChannel): Promise<LiveBridgeCli
     if (warning) {
         output.appendLine(`live bridge ACL warning: ${warning}`);
         void vscode.window.showWarningMessage(`Avalanche live bridge: ${warning}`);
+    }
+
+    try {
+        const discovery = readDiscovery(pipeDiscoveryPath);
+        if (Math.abs(discovery.api_version - BUNDLED_API_VERSION) > 1) {
+            const msg = `Avalanche: bridge api_version ${discovery.api_version} differs from bundled ${BUNDLED_API_VERSION} by more than 1 — features may misbehave.`;
+            output.appendLine(msg);
+            void vscode.window.showWarningMessage(msg);
+        }
+    } catch (err) {
+        output.appendLine(`live bridge discovery warning: ${(err as Error).message}`);
     }
 
     const bridge = new LiveBridgeClient({ discoveryPath: pipeDiscoveryPath, rateLimitPerSecond });

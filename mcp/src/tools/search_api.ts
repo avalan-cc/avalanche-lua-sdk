@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { iterFunctions, loadManifest } from '../manifest.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_search_api';
 export const description = 'Fuzzy-search Avalanche Lua API functions by name or description. Returns a ranked, paginated list stamped with the manifest api_version.';
@@ -35,10 +36,11 @@ function scoreMatch(hayName: string, hayDesc: string, needle: string): number {
 }
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     const manifest = await loadManifest();
-    const limit = input.limit ?? 20;
-    const offset = input.offset ?? 0;
-    const q = input.query.trim();
+    const limit = args.limit ?? 20;
+    const offset = args.offset ?? 0;
+    const q = args.query.trim();
     const scored: { score: number; namespace: string; name: string; description?: string; signature?: string; deprecated?: string | null }[] = [];
     for (const { namespace, fn } of iterFunctions(manifest)) {
         const full = `${namespace}.${fn.name}`;

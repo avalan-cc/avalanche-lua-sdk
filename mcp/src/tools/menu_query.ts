@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_menu_query';
 export const description = 'Live: read a menu value by dot-path (e.g. "aim.fov"). Omit path to dump the whole tree.';
@@ -14,8 +15,9 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     return await bridgeCall({
         op: 'menu.query',
-        args: { path: input.path, limit: input.limit ?? 500 },
+        args: { path: args.path, limit: args.limit ?? 500 },
     });
 }

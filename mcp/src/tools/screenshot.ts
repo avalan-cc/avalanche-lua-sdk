@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_screenshot';
 export const description = 'Live: capture a screenshot of the running game. Returns a base64 image blob.';
@@ -14,8 +15,9 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     return await bridgeCall({
         op: 'screenshot.capture',
-        args: { format: input.format ?? 'png', quality: input.quality ?? 85 },
+        args: { format: args.format ?? 'png', quality: args.quality ?? 85 },
     });
 }

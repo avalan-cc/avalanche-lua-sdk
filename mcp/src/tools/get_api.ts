@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { findFunction, loadManifest } from '../manifest.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_get_api';
 export const description = 'Return the full API entry for a function ("namespace.fn") or a whole namespace. Includes signature, params, returns, since/deprecated, capability, example and cost.';
@@ -13,8 +14,9 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     const manifest = await loadManifest();
-    const trimmed = input.name.trim();
+    const trimmed = args.name.trim();
     const dot = trimmed.indexOf('.');
     if (dot < 0) {
         const ns = manifest.namespaces.find(n => n.name === trimmed);

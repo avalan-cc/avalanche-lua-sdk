@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_game_query';
 export const description = 'Live: enumerate live entities of a given class in the running game. Returns a paginated list of handles + a small summary per entity.';
@@ -15,12 +16,13 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     return await bridgeCall({
         op: 'game.query',
         args: {
-            class: input.class,
-            limit: input.limit ?? 100,
-            offset: input.offset ?? 0,
+            class: args.class,
+            limit: args.limit ?? 100,
+            offset: args.offset ?? 0,
         },
     });
 }

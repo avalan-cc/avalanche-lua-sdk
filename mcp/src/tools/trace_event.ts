@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_trace_event';
 export const description = 'Live: install a one-shot trace on a named event (CreateMove, PaintTraverse, etc.). The bridge records params for up to duration_ms (default 500) and returns the captured frames.';
@@ -15,12 +16,17 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
-    return await bridgeCall({
-        op: 'trace.event',
-        args: {
-            event: input.event,
-            duration_ms: input.duration_ms ?? 500,
-            limit: input.limit ?? 100,
+    const args = strictValidate(inputShape, input);
+    const durationMs = args.duration_ms ?? 500;
+    return await bridgeCall(
+        {
+            op: 'trace.event',
+            args: {
+                event: args.event,
+                duration_ms: durationMs,
+                limit: args.limit ?? 100,
+            },
         },
-    });
+        durationMs,
+    );
 }

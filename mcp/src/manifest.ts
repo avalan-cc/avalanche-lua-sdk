@@ -62,6 +62,23 @@ function cacheDir(): string {
     return path.join(base, 'Avalanche', 'mcp-cache');
 }
 
+/**
+ * Accept an `AVL_MANIFEST*` env-var path only when it resolves under
+ * `%LOCALAPPDATA%` or when `AVL_MCP_DEV=1` is explicitly set. Otherwise the
+ * env var is ignored so a hostile launcher env cannot turn this into an
+ * arbitrary-file-read primitive on the published package.
+ */
+function isAllowedManifestPath(p: string): boolean {
+    if (process.env.AVL_MCP_DEV === '1') return true;
+    const localAppData = process.env.LOCALAPPDATA;
+    if (!localAppData) return false;
+    const resolved = path.resolve(p);
+    const base = path.resolve(localAppData);
+    const rel = path.relative(base, resolved);
+    if (!rel) return true;
+    return !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
 function cachePath(): string {
     return path.join(cacheDir(), 'api-manifest.json');
 }
@@ -123,7 +140,7 @@ export async function loadManifest(): Promise<Manifest> {
     if (inMemory && now - inMemory.fetchedAt < CACHE_TTL_MS) return inMemory.manifest;
 
     const envLocal = process.env.AVL_MANIFEST;
-    if (envLocal) {
+    if (envLocal && isAllowedManifestPath(envLocal)) {
         const m = await readJson(path.resolve(envLocal));
         if (m) {
             inMemory = { manifest: m, fetchedAt: now };
@@ -168,8 +185,9 @@ export async function loadManifest(): Promise<Manifest> {
     }
 
     // Also tolerate a definitions file in the sibling definitions/ workspace during dev.
-    if (process.env.AVL_MANIFEST_FALLBACK) {
-        const fb = await readJson(path.resolve(process.env.AVL_MANIFEST_FALLBACK));
+    const envFallback = process.env.AVL_MANIFEST_FALLBACK;
+    if (envFallback && isAllowedManifestPath(envFallback)) {
+        const fb = await readJson(path.resolve(envFallback));
         if (fb) {
             inMemory = { manifest: fb, fetchedAt: now };
             return fb;

@@ -2,11 +2,11 @@
   "Avalanche manifest header": {
     "prefix": "avmanifest",
     "body": [
-      "-- @api 2",
-      "-- @name ${1:ScriptName}",
-      "-- @version ${2:0.1.0}",
-      "-- @author ${3:you}",
-      "-- @description ${4:one-line description}",
+      "--@api 2",
+      "--@name ${1:ScriptName}",
+      "--@version ${2:0.1.0}",
+      "--@author ${3:you}",
+      "--@description ${4:one-line description}",
       ""
     ],
     "description": "Avalanche v2 script manifest header."

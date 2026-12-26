@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_menu_set';
 export const description = 'Live: write a menu value by dot-path. Values are typed JSON; strings pass through unchanged.';
@@ -14,8 +15,9 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     return await bridgeCall({
         op: 'menu.set',
-        args: { path: input.path, value: input.value },
+        args: { path: args.path, value: args.value },
     });
 }

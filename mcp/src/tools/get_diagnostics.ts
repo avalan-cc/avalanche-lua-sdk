@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { bridgeCall } from '../bridge.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_get_diagnostics';
 export const description = 'Live: fetch recent structured Lua errors from the game. Filter by script id and cap the number of entries.';
@@ -15,12 +16,13 @@ const inputSchema = z.object(inputShape);
 export type Input = z.infer<typeof inputSchema>;
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     return await bridgeCall({
         op: 'diagnostics.get',
         args: {
-            script: input.script,
-            limit: input.limit ?? 50,
-            since_ms: input.since_ms,
+            script: args.script,
+            limit: args.limit ?? 50,
+            since_ms: args.since_ms,
         },
     });
 }

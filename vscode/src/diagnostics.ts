@@ -5,9 +5,11 @@
 
 import * as vscode from 'vscode';
 import * as path from 'path';
+import * as fs from 'fs';
 import { LiveBridgeClient, ScriptErrorPayload } from './bridge';
 
 const EVENT = 'script_error';
+const MAX_DIAGNOSTICS_PER_URI = 128;
 
 export class LiveDiagnostics implements vscode.Disposable {
     private readonly collection: vscode.DiagnosticCollection;
@@ -71,16 +73,25 @@ export class LiveDiagnostics implements vscode.Disposable {
         diag.source = 'avalanche';
         if (payload.script) diag.code = payload.script;
         const existing = this.collection.get(uri) ?? [];
-        this.collection.set(uri, [...existing, diag]);
+        const key = `${diag.range.start.line}:${diag.message}`;
+        if (existing.some(d => `${d.range.start.line}:${d.message}` === key)) return;
+        const next = [...existing, diag];
+        const capped = next.length > MAX_DIAGNOSTICS_PER_URI
+            ? next.slice(next.length - MAX_DIAGNOSTICS_PER_URI)
+            : next;
+        this.collection.set(uri, capped);
     }
 
     private resolveUri(payload: ScriptErrorPayload): vscode.Uri | null {
         if (payload.file && payload.file.length > 0) {
             if (path.isAbsolute(payload.file)) return vscode.Uri.file(payload.file);
             const folders = vscode.workspace.workspaceFolders ?? [];
-            for (const folder of folders) {
-                const candidate = vscode.Uri.joinPath(folder.uri, payload.file);
-                return candidate;
+            if (folders.length > 0) {
+                for (const folder of folders) {
+                    const candidate = vscode.Uri.joinPath(folder.uri, payload.file);
+                    if (fs.existsSync(candidate.fsPath)) return candidate;
+                }
+                return vscode.Uri.joinPath(folders[0].uri, payload.file);
             }
         }
         const active = vscode.window.activeTextEditor;

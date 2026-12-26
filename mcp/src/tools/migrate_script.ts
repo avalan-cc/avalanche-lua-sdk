@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { loadManifest } from '../manifest.js';
+import { strictValidate } from '../validate.js';
 
 export const name = 'avl_migrate_script';
 export const description = 'Rewrite legacy API names in a Lua source string using the manifest legacy table. Returns the migrated source and a change log; word-boundary aware so it never rewrites substrings inside identifiers.';
@@ -17,8 +18,9 @@ function escapeRe(s: string): string {
 }
 
 export async function run(input: Input) {
+    const args = strictValidate(inputShape, input);
     const manifest = await loadManifest();
-    let migrated = input.source;
+    let migrated = args.source;
     const replacements: { old: string; new: string; count: number; note?: string }[] = [];
     for (const entry of manifest.legacy ?? []) {
         if (!entry.old || !entry.new) continue;
