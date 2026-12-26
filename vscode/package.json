@@ -1,0 +1,32 @@
+{
+  "name": "lua-sdk-vscode",
+  "displayName": "Lua SDK",
+  "description": "Lua 5.4 editor support wired to the sibling definitions package",
+  "version": "0.0.1",
+  "publisher": "placeholder",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Programming Languages"],
+  "activationEvents": ["onLanguage:lua"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "snippets": [{ "language": "lua", "path": "./snippets/lua-basics.json" }],
+    "configuration": {
+      "title": "Lua SDK",
+      "properties": {
+        "luaSdk.definitionsPath": {
+          "type": "string",
+          "default": "",
+          "description": "Override path to the definitions/library folder."
+        }
+      }
+    },
+    "extensionDependencies": ["sumneko.lua"]
+  },
+  "scripts": { "build": "tsc -p ." },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.90.0",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@scoped/mcp-lua",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": { "mcp-lua": "./dist/index.js" },
+  "scripts": { "build": "tsc -p .", "start": "node dist/index.js" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.0",
+    "zod": "^3.23.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "@scoped/lua-definitions",
+  "version": "0.0.1",
+  "private": true,
+  "description": "LuaLS addon with Lua 5.4 API definition stubs",
+  "files": ["config.json", "library"]
+}

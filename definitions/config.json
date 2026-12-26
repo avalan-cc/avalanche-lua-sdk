@@ -1,0 +1,8 @@
+{
+  "name": "LuaDefinitionsAddon",
+  "settings": {
+    "Lua.runtime.version": "Lua 5.4",
+    "Lua.workspace.library": ["library"],
+    "Lua.diagnostics.globals": ["events", "render", "ui", "entity", "schema", "panorama", "cmd", "time", "console"]
+  }
+}
