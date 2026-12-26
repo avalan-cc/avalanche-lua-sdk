@@ -1,16 +1,30 @@
 {
-  "name": "@scoped/mcp-lua",
-  "version": "0.0.1",
+  "name": "@avalan-cc/lua-sdk-mcp",
+  "version": "0.1.0",
   "private": true,
+  "description": "MCP stdio server for the Avalanche Lua SDK: manifest-backed API lookup, type-check, migration, and a secured live-bridge pipe to the running game.",
   "type": "module",
-  "bin": { "mcp-lua": "./dist/index.js" },
-  "scripts": { "build": "tsc -p .", "start": "node dist/index.js" },
+  "bin": {
+    "avl-mcp": "./dist/index.js"
+  },
+  "files": [
+    "dist",
+    "snapshot"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/index.js",
+    "prepublishOnly": "tsc -p ."
+  },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.0",
     "zod": "^3.23.0"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "typescript": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

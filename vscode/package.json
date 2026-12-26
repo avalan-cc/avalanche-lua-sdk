@@ -1,29 +1,70 @@
 {
-  "name": "lua-sdk-vscode",
-  "displayName": "Lua SDK",
-  "description": "Lua 5.4 editor support wired to the sibling definitions package",
+  "name": "avalanche-lua-sdk",
+  "displayName": "Avalanche Lua SDK",
+  "description": "Lua 5.4 authoring + live bridge for Avalanche scripts",
   "version": "0.0.1",
-  "publisher": "placeholder",
+  "publisher": "avalan-cc",
   "private": true,
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Programming Languages"],
-  "activationEvents": ["onLanguage:lua"],
+  "extensionDependencies": ["sumneko.lua"],
+  "activationEvents": [
+    "onLanguage:lua"
+  ],
   "main": "./out/extension.js",
   "contributes": {
-    "snippets": [{ "language": "lua", "path": "./snippets/lua-basics.json" }],
+    "snippets": [
+      { "language": "lua", "path": "./snippets/avalanche.json" }
+    ],
+    "commands": [
+      {
+        "command": "avalanche.newScript",
+        "title": "Avalanche: New Script",
+        "category": "Avalanche"
+      },
+      {
+        "command": "avalanche.runFileInGame",
+        "title": "Avalanche: Run Current File in Game",
+        "category": "Avalanche"
+      },
+      {
+        "command": "avalanche.reloadScriptInGame",
+        "title": "Avalanche: Reload Script in Game",
+        "category": "Avalanche"
+      },
+      {
+        "command": "avalanche.toggleLiveDiagnostics",
+        "title": "Avalanche: Toggle Live Diagnostics",
+        "category": "Avalanche"
+      }
+    ],
     "configuration": {
-      "title": "Lua SDK",
+      "title": "Avalanche Lua",
       "properties": {
-        "luaSdk.definitionsPath": {
+        "avalancheLua.manifestUrl": {
           "type": "string",
           "default": "",
-          "description": "Override path to the definitions/library folder."
+          "description": "URL of api.json shipped by the running DLL. Blank disables runtime manifest fetch."
+        },
+        "avalancheLua.pipeDiscoveryPath": {
+          "type": "string",
+          "default": "%LOCALAPPDATA%\\Avalanche\\livebridge.json",
+          "description": "Path to the live-bridge discovery file written by the DLL. Supports %VAR% expansion."
+        },
+        "avalancheLua.rateLimitPerSecond": {
+          "type": "number",
+          "default": 10,
+          "minimum": 1,
+          "maximum": 100,
+          "description": "Maximum bridge requests per second from this editor."
         }
       }
-    },
-    "extensionDependencies": ["sumneko.lua"]
+    }
   },
-  "scripts": { "build": "tsc -p ." },
+  "scripts": {
+    "build": "tsc -p .",
+    "typecheck": "tsc --noEmit -p ."
+  },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "^1.90.0",

@@ -1,0 +1,63 @@
+{
+  "Avalanche manifest header": {
+    "prefix": "avmanifest",
+    "body": [
+      "-- @api 2",
+      "-- @name ${1:ScriptName}",
+      "-- @version ${2:0.1.0}",
+      "-- @author ${3:you}",
+      "-- @description ${4:one-line description}",
+      ""
+    ],
+    "description": "Avalanche v2 script manifest header."
+  },
+  "Require Avalanche module": {
+    "prefix": "avreq",
+    "body": ["local ${1:events} = require(\"avalanche.${1:events}\")"],
+    "description": "require an Avalanche v2 namespace module."
+  },
+  "Event subscribe": {
+    "prefix": "avon",
+    "body": [
+      "events.on(\"${1|tick,render,present,script_error,entity_created,entity_removed|}\", function(${2:ctx})",
+      "\t$0",
+      "end)"
+    ],
+    "description": "Subscribe to an Avalanche event."
+  },
+  "Render text": {
+    "prefix": "avtext",
+    "body": [
+      "render.text({",
+      "\ttext = \"${1:hello}\",",
+      "\tx = ${2:10}, y = ${3:10},",
+      "\tcolor = { r = ${4:1}, g = ${5:1}, b = ${6:1}, a = ${7:1} },",
+      "\tsize = ${8:14},",
+      "})"
+    ],
+    "description": "render.text({...}) draw call."
+  },
+  "Render line": {
+    "prefix": "avline",
+    "body": [
+      "render.line({",
+      "\tx1 = ${1:0}, y1 = ${2:0},",
+      "\tx2 = ${3:100}, y2 = ${4:100},",
+      "\tcolor = { r = ${5:1}, g = ${6:1}, b = ${7:1}, a = ${8:1} },",
+      "\tthickness = ${9:1},",
+      "})"
+    ],
+    "description": "render.line({...}) draw call."
+  },
+  "Menu checkbox": {
+    "prefix": "avmenucheck",
+    "body": [
+      "local ${1:enabled} = menu.checkbox({",
+      "\tid = \"${2:feature.enabled}\",",
+      "\tlabel = \"${3:Enabled}\",",
+      "\tdefault = ${4:false},",
+      "})"
+    ],
+    "description": "Declare a menu checkbox."
+  }
+}

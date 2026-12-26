@@ -1,0 +1,26 @@
+{
+  "name": "@avalan-cc/lua-sdk-migrator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Codemod CLI that rewrites Avalanche Lua v1 scripts into v2: namespace renames, channel-setter -> event:on(), ImGui -> ui, manifest headers, require injection.",
+  "type": "module",
+  "bin": {
+    "avl-migrate": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "data"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "start": "node dist/cli.js",
+    "prepublishOnly": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.4.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

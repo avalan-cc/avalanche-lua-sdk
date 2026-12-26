@@ -1,0 +1,21 @@
+import { z } from 'zod';
+import { bridgeCall } from '../bridge.js';
+
+export const name = 'avl_menu_query';
+export const description = 'Live: read a menu value by dot-path (e.g. "aim.fov"). Omit path to dump the whole tree.';
+export const readOnly = true;
+
+export const inputShape = {
+    path: z.string().max(512).optional().describe('Dot-path into the menu tree. Omit for a full dump.'),
+    limit: z.number().int().min(1).max(5000).optional().describe('When dumping, cap the number of leaves returned (default 500).'),
+};
+
+const inputSchema = z.object(inputShape);
+export type Input = z.infer<typeof inputSchema>;
+
+export async function run(input: Input) {
+    return await bridgeCall({
+        op: 'menu.query',
+        args: { path: input.path, limit: input.limit ?? 500 },
+    });
+}

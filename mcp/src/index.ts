@@ -1,57 +1,56 @@
 #!/usr/bin/env node
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import * as searchApi from './tools/search_api.js';
-import * as getApi from './tools/get_api.js';
-import * as getDoc from './tools/get_doc.js';
-import * as checkScript from './tools/check_script.js';
-import * as migrateScript from './tools/migrate_script.js';
+import { createServer, TOOLS } from './server.js';
 
-const server = new McpServer({ name: 'mcp-lua', version: '0.0.1' });
+const PKG_NAME = '@avalan-cc/lua-sdk-mcp';
+const PKG_VERSION = '0.1.0';
 
-function reply(result: unknown) {
-    return { content: [{ type: 'text' as const, text: JSON.stringify(result, null, 2) }] };
+function printHelp(): void {
+    const lines: string[] = [];
+    lines.push(`${PKG_NAME} ${PKG_VERSION}`);
+    lines.push('');
+    lines.push('Usage: avl-mcp [--help | --list-tools | --version]');
+    lines.push('');
+    lines.push('Starts an MCP stdio server exposing the Avalanche Lua SDK tools.');
+    lines.push('With no arguments it attaches to stdio and waits for client messages.');
+    lines.push('');
+    lines.push('Environment:');
+    lines.push('  AVL_MANIFEST_URL         CDN URL for api.json (24h cached locally)');
+    lines.push('  AVL_MANIFEST             Local manifest override (dev)');
+    lines.push('  AVL_MANIFEST_FALLBACK    Local manifest to try after snapshot (dev)');
+    lines.push('  LOCALAPPDATA             Windows local-app-data; bridge discovery lives at');
+    lines.push('                           %LOCALAPPDATA%\\Avalanche\\livebridge.json');
+    lines.push('');
+    lines.push('Tools:');
+    for (const t of TOOLS) {
+        const tag = t.readOnly ? 'read ' : 'write';
+        lines.push(`  [${tag}] ${t.name.padEnd(24)} ${t.description}`);
+    }
+    process.stdout.write(lines.join('\n') + '\n');
 }
 
-function failure(err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { content: [{ type: 'text' as const, text: message }], isError: true };
+function printList(): void {
+    const payload = {
+        name: PKG_NAME,
+        version: PKG_VERSION,
+        tool_count: TOOLS.length,
+        tools: TOOLS.map(t => ({ name: t.name, read_only: t.readOnly, description: t.description })),
+    };
+    process.stdout.write(JSON.stringify(payload, null, 2) + '\n');
 }
 
-server.tool(
-    'search_api',
-    'Search API functions by name or description substring.',
-    searchApi.inputSchema.shape,
-    async (input) => { try { return reply(await searchApi.run(input)); } catch (err) { return failure(err); } },
-);
+async function main(): Promise<void> {
+    const argv = process.argv.slice(2);
+    if (argv.includes('--help') || argv.includes('-h')) { printHelp(); return; }
+    if (argv.includes('--version') || argv.includes('-v')) { process.stdout.write(`${PKG_NAME} ${PKG_VERSION}\n`); return; }
+    if (argv.includes('--list-tools')) { printList(); return; }
 
-server.tool(
-    'get_api',
-    'Get one function ("namespace.function") or a whole namespace with all its functions.',
-    getApi.inputSchema.shape,
-    async (input) => { try { return reply(await getApi.run(input)); } catch (err) { return failure(err); } },
-);
+    const server = createServer();
+    const transport = new StdioServerTransport();
+    await server.connect(transport);
+}
 
-server.tool(
-    'get_doc',
-    'Get a guide from the manifest by id.',
-    getDoc.inputSchema.shape,
-    async (input) => { try { return reply(await getDoc.run(input)); } catch (err) { return failure(err); } },
-);
-
-server.tool(
-    'check_script',
-    'Check a Lua script at the given path (placeholder: not wired to a language server yet).',
-    checkScript.inputSchema.shape,
-    async (input) => { try { return reply(await checkScript.run(input)); } catch (err) { return failure(err); } },
-);
-
-server.tool(
-    'migrate_script',
-    'Rewrite legacy API names in Lua source using the manifest legacy table.',
-    migrateScript.inputSchema.shape,
-    async (input) => { try { return reply(await migrateScript.run(input)); } catch (err) { return failure(err); } },
-);
-
-const transport = new StdioServerTransport();
-await server.connect(transport);
+main().catch(err => {
+    process.stderr.write(`avl-mcp: fatal: ${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+});

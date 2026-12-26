@@ -1,0 +1,21 @@
+import { z } from 'zod';
+import { bridgeCall } from '../bridge.js';
+
+export const name = 'avl_screenshot';
+export const description = 'Live: capture a screenshot of the running game. Returns a base64 image blob.';
+export const readOnly = true;
+
+export const inputShape = {
+    format: z.enum(['png', 'jpg']).optional().describe('png (default) or jpg.'),
+    quality: z.number().int().min(1).max(100).optional().describe('JPG quality (1-100, default 85). Ignored for PNG.'),
+};
+
+const inputSchema = z.object(inputShape);
+export type Input = z.infer<typeof inputSchema>;
+
+export async function run(input: Input) {
+    return await bridgeCall({
+        op: 'screenshot.capture',
+        args: { format: input.format ?? 'png', quality: input.quality ?? 85 },
+    });
+}

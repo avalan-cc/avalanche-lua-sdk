@@ -1,0 +1,36 @@
+{
+  "api_version": "0.1.0-snapshot",
+  "build": "snapshot",
+  "generated_at": "2026-12-26",
+  "namespaces": [
+    {
+      "name": "menu",
+      "description": "Menu/overlay API bound to the in-game UI.",
+      "functions": [
+        {
+          "name": "get",
+          "signature": "menu.get(path: string): any",
+          "description": "Read a menu value by dot-path.",
+          "params": [{ "name": "path", "type": "string" }],
+          "returns": [{ "type": "any" }],
+          "since": "0.1.0"
+        },
+        {
+          "name": "set",
+          "signature": "menu.set(path: string, value: any): void",
+          "description": "Write a menu value.",
+          "params": [{ "name": "path", "type": "string" }, { "name": "value", "type": "any" }],
+          "returns": [],
+          "since": "0.1.0"
+        }
+      ]
+    }
+  ],
+  "guides": [
+    { "id": "hooks.intro", "title": "Hook framework intro", "markdown": "The Avalanche hook framework uses two-phase install with a byte-signature table.", "tags": ["hooks"] }
+  ],
+  "legacy": [
+    { "old": "menu.getValue", "new": "menu.get", "note": "Renamed in 0.1.0." },
+    { "old": "menu.setValue", "new": "menu.set", "note": "Renamed in 0.1.0." }
+  ]
+}
