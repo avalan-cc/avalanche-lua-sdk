@@ -9,33 +9,33 @@ anim = {}
 ---A new key starts at 1 when `up` is true and 0 otherwise. Keys are private to the calling script.
 ---@param key string
 ---@param up boolean
----@param speed? number
----@param min? number
----@param max? number
+---@param speed number?
+---@param min number?
+---@param max number?
 ---@return number
 function anim.step(key, up, speed, min, max) end
 
 ---Like `anim.step`, but a value already outside min..max is walked back toward the range by `speed` per second instead of being snapped into it.
 ---@param key string
 ---@param up boolean
----@param speed? number
----@param min? number
----@param max? number
+---@param speed number?
+---@param min number?
+---@param max number?
 ---@return number
 function anim.step_no_clamp(key, up, speed, min, max) end
 
 ---Moves the value stored under `key` a frame-rate independent step toward `target` (exponential approach, rate `speed`) and returns it. A new key starts at `target`.
 ---@param key string
 ---@param target number
----@param speed? number
+---@param speed number?
 ---@return number
 function anim.smooth(key, target, speed) end
 
 ---Smoothly moves the value stored under `key` toward 1 when `on` is true or 0 when it is false (rate `speed`) and returns it scaled by `max`. A new key starts at its target.
 ---@param key string
 ---@param on boolean
----@param speed? number
----@param max? number
+---@param speed number?
+---@param max number?
 ---@return number
 function anim.fade(key, on, speed, max) end
 

@@ -4,19 +4,7 @@
 ---@class timerlib
 timer = {}
 
----A pending timer returned by `timer.after` or `timer.every`. It is cancelled when its script unloads.
----@class Timer
-local Timer = {}
-
----Stops the timer. Returns false when it already finished, was already cancelled or belongs to another script.
----@return boolean
-function Timer:cancel() end
-
 ---Runs `callback` once after `seconds`. Values below 0.001 are raised to 0.001.
----
----```lua
----timer.after(1.5, function() log.info("done") end)
----```
 ---@param seconds number
 ---@param callback function
 ---@return Timer
@@ -50,3 +38,11 @@ function timer.throttle(key, seconds) end
 ---Forgets the mark stored under `key`, so the next `timer.throttle(key)` returns true.
 ---@param key string
 function timer.reset(key) end
+
+---A pending timer returned by `timer.after` or `timer.every`. It is cancelled when its script unloads.
+---@class Timer
+Timer = {}
+
+---Stops the timer. Returns false when it already finished, was already cancelled or belongs to another script.
+---@return boolean
+function Timer:cancel() end

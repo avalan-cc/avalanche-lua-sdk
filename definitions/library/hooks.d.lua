@@ -1,6 +1,7 @@
 ---@meta
 
 ---Read access to the DLL's hook registry, and function hooks owned by scripts.
+---
 ---A registry row is `{name, kind, module, symbol, installed, latent}`. Kinds are "vmt", "detour", "iat", "eat", "callback" and "overlay".
 ---@class hookslib
 hooks = {}
@@ -8,42 +9,19 @@ hooks = {}
 ---Version tag of the hook registry.
 hooks.VERSION = "avalanche.hooks.v3"
 
----A hook installed by the script with `hooks.detour` or `hooks.vmt`. It is removed when the script unloads.
----@class HookHandle
-local HookHandle = {}
-
----Calls the original function with up to 6 integer arguments and returns its result as an integer. Missing arguments are 0. Returns nil when there is no original.
----@param ... integer
----@return integer?
-function HookHandle:call_original(...) end
-
----Whether the hook is still installed.
----@return boolean
----@nodiscard
-function HookHandle:is_active() end
-
----Removes the hook. Does nothing when it was already removed.
-function HookHandle:remove() end
-
 ---Hooks the function at `address`. `callback` receives one table with the 6 integer arguments.
 ---
 ---A number or boolean returned by `callback` becomes the function's result and the original is not called. Returning nothing calls the original.
----
----Requires capability `hooks`.
 ---@param address integer
 ---@param callback function
----@return HookHandle?
----@return string? error
+---@return HookHandle
 function hooks.detour(address, callback) end
 
 ---Hooks virtual function number `slot` (from 0) of the object at address `instance`, for that object only. `callback` works as in `hooks.detour`.
----
----Requires capability `hooks`.
 ---@param instance integer
 ---@param slot integer
 ---@param callback function
----@return HookHandle?
----@return string? error
+---@return HookHandle
 function hooks.vmt(instance, slot, callback) end
 
 ---Names of all hooks in the registry.
@@ -77,13 +55,11 @@ function hooks.address(name) end
 ---Whether the hook `name` is installed and not latent.
 ---@param name string
 ---@return boolean
----@nodiscard
 function hooks.is_installed(name) end
 
 ---Whether the hook `name` is marked latent in the registry. A latent hook does not count as installed.
 ---@param name string
 ---@return boolean
----@nodiscard
 function hooks.is_latent(name) end
 
 ---How many hooks the registry has.
@@ -128,7 +104,6 @@ function hooks.events() end
 ---Whether the hook `name` fires a Lua event.
 ---@param name string
 ---@return boolean
----@nodiscard
 function hooks.has_event(name) end
 
 ---The name of the event that the hook `name` fires, for use as `events[name]`, or nil when it fires none.
@@ -147,3 +122,19 @@ function hooks.fire_counts() end
 
 ---Restarts the counts of `hooks.fire_count` at 0 for all scripts.
 function hooks.reset_fire_counts() end
+
+---A hook installed by the script with `hooks.detour` or `hooks.vmt`. It is removed when the script unloads.
+---@class HookHandle
+HookHandle = {}
+
+---Calls the original function with up to 6 integer arguments and returns its result as an integer. Missing arguments are 0. Returns nil when there is no original.
+---@param args integer
+---@return integer?
+function HookHandle:call_original(args) end
+
+---Whether the hook is still installed.
+---@return boolean
+function HookHandle:is_active() end
+
+---Removes the hook. Does nothing when it was already removed.
+function HookHandle:remove() end

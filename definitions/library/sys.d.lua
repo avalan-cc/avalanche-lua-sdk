@@ -23,7 +23,6 @@ function sys.features() end
 ---Whether the running build supports `feature`. Use `script.has_capability` for gated capabilities.
 ---@param feature string
 ---@return boolean
----@nodiscard
 function sys.has_feature(feature) end
 
 ---The version of `feature` as "major.minor", or nil when the feature is unknown.
@@ -63,7 +62,6 @@ function sys.game_dir() end
 
 ---Whether script developer mode is on. Scripts set it with `sys.set_dev_mode`; it is unrelated to `sys.build`.
 ---@return boolean
----@nodiscard
 function sys.is_dev_mode() end
 
 ---Turns script developer mode on or off for all scripts.

@@ -4,11 +4,6 @@
 ---@class herolib
 hero = {}
 
----Hero ids, filled at boot from the game's hero keys for ids 1..127.
----@enum hero.HeroId
-hero.HeroId = {
-}
-
 ---Display name of hero `hero_id`.
 ---@param hero_id integer
 ---@return string?
@@ -22,7 +17,6 @@ function hero.codename(hero_id) end
 ---Whether `hero_id` names a hero.
 ---@param hero_id integer
 ---@return boolean
----@nodiscard
 function hero.is_valid_id(hero_id) end
 
 ---Every hero as `{id, name}`.
@@ -68,7 +62,6 @@ function hero.ability_setting(slot, slug) end
 ---Whether the local player may perform `action` now. Raises on an unknown action name.
 ---@param action string
 ---@return boolean
----@nodiscard
 function hero.can_act(action) end
 
 ---Why `action` is blocked right now.

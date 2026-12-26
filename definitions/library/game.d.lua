@@ -1,30 +1,10 @@
 ---@meta
 
 ---The running game: clocks and ticks, map and match state, the local view, vdata lookups, localisation and console commands, and the game's events (create_move, frame stages, entities, modifiers, damage, match flow).
+---
 ---Clocks: `game.time` is raw server curtime, `game.unpaused_time` is curtime with pauses taken out, `game.match_time` is the pause-adjusted time since the match started. All in seconds.
 ---@class gamelib
 game = {}
-
----Client frame stages passed to the frame stage events.
----@enum game.FrameStage
-game.FrameStage = {
-    UNDEFINED = -1,
-    START = 0,
-    NET_UPDATE_START = 1,
-    NET_UPDATE_POSTDATAUPDATE_START = 2,
-    NET_UPDATE_POSTDATAUPDATE_END = 3,
-    NET_UPDATE_END = 4,
-    RENDER_START = 5,
-    RENDER_END = 6,
-}
-
----Modes for `game.set_midboss_panel`.
----@enum game.MidbossPanel
-game.MidbossPanel = {
-    DEFAULT = 0,
-    SHOW = 1,
-    HIDE = 2,
-}
 
 ---Raw server curtime in seconds.
 ---@return number
@@ -78,12 +58,10 @@ function game.session_epoch() end
 
 ---Whether the game is paused.
 ---@return boolean
----@nodiscard
 function game.is_paused() end
 
 ---Whether the client is in a game.
 ---@return boolean
----@nodiscard
 function game.is_in_game() end
 
 ---Match id.
@@ -153,11 +131,10 @@ function game.map_stamp() end
 
 ---Whether the minimap is visible.
 ---@return boolean
----@nodiscard
 function game.is_minimap_visible() end
 
 ---Sets the mid boss panel mode. Raises on a bad mode.
----@param mode game.MidbossPanel
+---@param mode MidbossPanel
 function game.set_midboss_panel(mode) end
 
 ---Local camera angles (roll 0).
@@ -196,7 +173,7 @@ function game.localize(token) end
 
 ---Registers text for `token`; nil text removes it.
 ---@param token string
----@param text? string
+---@param text string?
 function game.register_localization(token, text) end
 
 ---Runs a client console command.
@@ -206,12 +183,10 @@ function game.execute_command(command) end
 
 ---Whether the game window has focus.
 ---@return boolean
----@nodiscard
 function game.is_focused() end
 
 ---Whether features should run now.
 ---@return boolean
----@nodiscard
 function game.can_run_features() end
 
 ---Why features are not running: 0 ok, 1 unfocused, 2 menu open, 3 no local pawn, 4 dead, 5 panic latched, 6 paused.
@@ -219,349 +194,146 @@ function game.can_run_features() end
 function game.run_block_reason() end
 
 ---Before the user command is built.
----@class Event_pre_create_move : Event
-local Event_pre_create_move = {}
-
----@param handler fun(cmd: UserCmd)
----@param opts? EventOptions
----@return Subscription
-function Event_pre_create_move:on(handler, opts) end
-
----@type Event_pre_create_move
-events.pre_create_move = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(cmd: UserCmd))
+game.pre_create_move = nil
 
 ---The user command is being built; handlers may change it.
----@class Event_create_move : Event
-local Event_create_move = {}
-
----@param handler fun(cmd: UserCmd)
----@param opts? EventOptions
----@return Subscription
-function Event_create_move:on(handler, opts) end
-
----@type Event_create_move
-events.create_move = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(cmd: UserCmd))
+game.create_move = nil
 
 ---After the user command was built.
----@class Event_post_create_move : Event
-local Event_post_create_move = {}
-
----@param handler fun(cmd: UserCmd)
----@param opts? EventOptions
----@return Subscription
-function Event_post_create_move:on(handler, opts) end
-
----@type Event_post_create_move
-events.post_create_move = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(cmd: UserCmd))
+game.post_create_move = nil
 
 ---The finished user command is being recorded.
----@class Event_record_create_move : Event
-local Event_record_create_move = {}
-
----@param handler fun(cmd: UserCmd)
----@param opts? EventOptions
----@return Subscription
-function Event_record_create_move:on(handler, opts) end
-
----@type Event_record_create_move
-events.record_create_move = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(cmd: UserCmd))
+game.record_create_move = nil
 
 ---Before a client frame.
----@class Event_pre_frame : Event
-local Event_pre_frame = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_pre_frame:on(handler, opts) end
-
----@type Event_pre_frame
-events.pre_frame = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.pre_frame = nil
 
 ---After a client frame.
----@class Event_post_frame : Event
-local Event_post_frame = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_post_frame:on(handler, opts) end
-
----@type Event_post_frame
-events.post_frame = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.post_frame = nil
 
 ---Before a frame stage.
----@class Event_pre_frame_stage : Event
-local Event_pre_frame_stage = {}
-
----@param handler fun(stage: game.FrameStage)
----@param opts? EventOptions
----@return Subscription
-function Event_pre_frame_stage:on(handler, opts) end
-
----@type Event_pre_frame_stage
-events.pre_frame_stage = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(stage: FrameStage))
+game.pre_frame_stage = nil
 
 ---After a frame stage.
----@class Event_post_frame_stage : Event
-local Event_post_frame_stage = {}
-
----@param handler fun(stage: game.FrameStage)
----@param opts? EventOptions
----@return Subscription
-function Event_post_frame_stage:on(handler, opts) end
-
----@type Event_post_frame_stage
-events.post_frame_stage = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(stage: FrameStage))
+game.post_frame_stage = nil
 
 ---An entity was created; `entity` is nil when the index has no entity object, `index` is always set.
----@class Event_entity_created : Event
-local Event_entity_created = {}
-
----@param handler fun(entity: Entity?, index: integer?)
----@param opts? EventOptions
----@return Subscription
-function Event_entity_created:on(handler, opts) end
-
----@type Event_entity_created
-events.entity_created = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(entity: Entity, index: integer))
+game.entity_created = nil
 
 ---An entity was added after its first update.
----@class Event_late_entity_added : Event
-local Event_late_entity_added = {}
-
----@param handler fun(entity: Entity)
----@param opts? EventOptions
----@return Subscription
-function Event_late_entity_added:on(handler, opts) end
-
----@type Event_late_entity_added
-events.late_entity_added = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(entity: Entity))
+game.late_entity_added = nil
 
 ---An entity was deleted; `entity` is nil when the index has no entity object, `index` is always set.
----@class Event_entity_deleted : Event
-local Event_entity_deleted = {}
-
----@param handler fun(entity: Entity?, index: integer?)
----@param opts? EventOptions
----@return Subscription
-function Event_entity_deleted:on(handler, opts) end
-
----@type Event_entity_deleted
-events.entity_deleted = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(entity: Entity, index: integer))
+game.entity_deleted = nil
 
 ---A modifier was added to `holder`.
----@class Event_modifier_added : Event
-local Event_modifier_added = {}
-
----@param handler fun(modifier: Modifier, holder: Entity, caster: Entity?)
----@param opts? EventOptions
----@return Subscription
-function Event_modifier_added:on(handler, opts) end
-
----@type Event_modifier_added
-events.modifier_added = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(modifier: Modifier, holder: Entity, caster: Entity))
+game.modifier_added = nil
 
 ---A modifier was removed from `holder`; `name` is nil when it could not be read.
----@class Event_modifier_removed : Event
-local Event_modifier_removed = {}
-
----@param handler fun(name: string?, holder: Entity?, caster: Entity?)
----@param opts? EventOptions
----@return Subscription
-function Event_modifier_removed:on(handler, opts) end
-
----@type Event_modifier_removed
-events.modifier_removed = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(name: string, holder: Entity, caster: Entity))
+game.modifier_removed = nil
 
 ---A bullet was fired; the table includes weapon_name.
----@class Event_bullet_created : Event
-local Event_bullet_created = {}
-
----@param handler fun(bullet: table)
----@param opts? EventOptions
----@return Subscription
-function Event_bullet_created:on(handler, opts) end
-
----@type Event_bullet_created
-events.bullet_created = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(bullet: table))
+game.bullet_created = nil
 
 ---Damage was dealt: `{attacker, victim, hitgroup, damage, ability_id}`.
----@class Event_damage_taken : Event
-local Event_damage_taken = {}
-
----@param handler fun(info: table)
----@param opts? EventOptions
----@return Subscription
-function Event_damage_taken:on(handler, opts) end
-
----@type Event_damage_taken
-events.damage_taken = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(info: table))
+game.damage_taken = nil
 
 ---A hero died; `detail` holds inflictor, scorer and assisters.
----@class Event_hero_killed : Event
-local Event_hero_killed = {}
-
----@param handler fun(killer: integer, victim: integer, ability_id: integer, detail: table)
----@param opts? EventOptions
----@return Subscription
-function Event_hero_killed:on(handler, opts) end
-
----@type Event_hero_killed
-events.hero_killed = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(killer: integer, victim: integer, ability_id: integer, detail: table))
+game.hero_killed = nil
 
 ---The game fired game event `name`.
----@class Event_game_event_fired : Event
-local Event_game_event_fired = {}
-
----@param handler fun(event: any, name: string)
----@param opts? EventOptions
----@return Subscription
-function Event_game_event_fired:on(handler, opts) end
-
----@type Event_game_event_fired
-events.game_event_fired = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(event: any, name: string))
+game.game_event_fired = nil
 
 ---The local pawn changed.
----@class Event_local_pawn_changed : Event
-local Event_local_pawn_changed = {}
-
----@param handler fun(player: Player?, previous: Player?)
----@param opts? EventOptions
----@return Subscription
-function Event_local_pawn_changed:on(handler, opts) end
-
----@type Event_local_pawn_changed
-events.local_pawn_changed = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(player: Player, previous: Player))
+game.local_pawn_changed = nil
 
 ---The local pawn spawned.
----@class Event_local_pawn_spawned : Event
-local Event_local_pawn_spawned = {}
-
----@param handler fun(player: Player)
----@param opts? EventOptions
----@return Subscription
-function Event_local_pawn_spawned:on(handler, opts) end
-
----@type Event_local_pawn_spawned
-events.local_pawn_spawned = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(player: Player))
+game.local_pawn_spawned = nil
 
 ---The local pawn died.
----@class Event_local_pawn_died : Event
-local Event_local_pawn_died = {}
-
----@param handler fun(player: Player)
----@param opts? EventOptions
----@return Subscription
-function Event_local_pawn_died:on(handler, opts) end
-
----@type Event_local_pawn_died
-events.local_pawn_died = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(player: Player))
+game.local_pawn_died = nil
 
 ---A game started.
----@class Event_game_started : Event
-local Event_game_started = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_game_started:on(handler, opts) end
-
----@type Event_game_started
-events.game_started = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.game_started = nil
 
 ---A game ended; `winner` is the winning team.
----@class Event_game_ended : Event
-local Event_game_ended = {}
-
----@param handler fun(winner: integer)
----@param opts? EventOptions
----@return Subscription
-function Event_game_ended:on(handler, opts) end
-
----@type Event_game_ended
-events.game_ended = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(winner: integer))
+game.game_ended = nil
 
 ---A round started.
----@class Event_round_started : Event
-local Event_round_started = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_round_started:on(handler, opts) end
-
----@type Event_round_started
-events.round_started = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.round_started = nil
 
 ---A round ended; `winner` is the winning team.
----@class Event_round_ended : Event
-local Event_round_ended = {}
-
----@param handler fun(winner: integer)
----@param opts? EventOptions
----@return Subscription
-function Event_round_ended:on(handler, opts) end
-
----@type Event_round_ended
-events.round_ended = nil
+---@type Event
+---@field on fun(self: Event, handler: fun(winner: integer))
+game.round_ended = nil
 
 ---A map started loading.
----@class Event_map_load_started : Event
-local Event_map_load_started = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_map_load_started:on(handler, opts) end
-
----@type Event_map_load_started
-events.map_load_started = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.map_load_started = nil
 
 ---A map finished loading.
----@class Event_map_loaded : Event
-local Event_map_loaded = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_map_loaded:on(handler, opts) end
-
----@type Event_map_loaded
-events.map_loaded = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.map_loaded = nil
 
 ---The map changed.
----@class Event_map_changed : Event
-local Event_map_changed = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_map_changed:on(handler, opts) end
-
----@type Event_map_changed
-events.map_changed = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.map_changed = nil
 
 ---The client connected to a server.
----@class Event_connected : Event
-local Event_connected = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_connected:on(handler, opts) end
-
----@type Event_connected
-events.connected = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.connected = nil
 
 ---The client disconnected.
----@class Event_disconnected : Event
-local Event_disconnected = {}
-
----@param handler fun()
----@param opts? EventOptions
----@return Subscription
-function Event_disconnected:on(handler, opts) end
-
----@type Event_disconnected
-events.disconnected = nil
+---@type Event
+---@field on fun(self: Event, handler: fun())
+game.disconnected = nil

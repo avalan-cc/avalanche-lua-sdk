@@ -1,7 +1,9 @@
 ---@meta
 
 ---Asynchronous HTTP requests and URL helpers.
+---
 ---A request callback receives one table: `{status, ok, body, error, bytes, elapsed_ms, content_type, headers}`, plus `json` after `HttpRequest:accept_json`. `error` is nil unless the request failed.
+---
 ---Requests need the capability `http`, except to the exact URL returned by `http.proxy_url`. A refused request still returns an id and reports the error "unauthorized-url" to its callback.
 ---@class httplib
 http = {}
@@ -15,103 +17,61 @@ http.MAX_TIMEOUT_MS = 120000
 ---Largest request body, in bytes.
 http.MAX_BODY_BYTES = 131072
 
----A request being built, returned by `http.request`. Every method except `send` changes the request and returns it, so calls can be chained.
----@class HttpRequest
-local HttpRequest = {}
-
----Sets the HTTP method. The default is "GET".
----@param verb string
----@return HttpRequest
-function HttpRequest:method(verb) end
-
----Adds a request header.
----@param name string
----@param value string
----@return HttpRequest
-function HttpRequest:header(name, value) end
-
----Sets the request body.
----@param text string
----@return HttpRequest
-function HttpRequest:body(text) end
-
----Parses the response body as JSON into the `json` field of the callback's table. The field is absent when parsing fails.
----@return HttpRequest
-function HttpRequest:accept_json() end
-
----Sets the timeout in milliseconds, clamped to 250..120000.
----@param timeout integer
----@return HttpRequest
-function HttpRequest:timeout_ms(timeout) end
-
----Sends the request and returns its id for `http.cancel`.
----@param callback? function
----@return integer
-function HttpRequest:send(callback) end
-
 ---Starts building a request. Nothing is sent until `HttpRequest:send`.
----
----```lua
----http.request(http.proxy_url()):method("POST"):body("{}"):accept_json():send(function(res)
----  if res.ok then log.info(res.status) end
----end)
----
----# gate=http unless url is http.proxy_url()
----```
 ---@param url string
 ---@return HttpRequest
 function http.request(url) end
 
 ---Sends a GET request and returns its id. `headers` maps header names to strings.
 ---@param url string
----@param callback? function
----@param headers? table
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.get(url, callback, headers) end
 
 ---Sends a POST request and returns its id. `headers` maps header names to strings.
 ---@param url string
 ---@param body string
----@param callback? function
----@param headers? table
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.post(url, body, callback, headers) end
 
 ---Sends a PUT request and returns its id. `headers` maps header names to strings.
 ---@param url string
 ---@param body string
----@param callback? function
----@param headers? table
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.put(url, body, callback, headers) end
 
 ---Sends a DELETE request and returns its id. `headers` maps header names to strings.
 ---@param url string
----@param callback? function
----@param headers? table
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.delete(url, callback, headers) end
 
 ---Sends a HEAD request and returns its id. `headers` maps header names to strings.
 ---@param url string
----@param callback? function
----@param headers? table
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.head(url, callback, headers) end
 
 ---Sends an OPTIONS request and returns its id. `headers` maps header names to strings.
 ---@param url string
----@param callback? function
----@param headers? table
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.options(url, callback, headers) end
 
 ---Sends a request with any HTTP method and returns its id. `headers` maps header names to strings.
 ---@param method string
 ---@param url string
----@param body? string
----@param callback? function
----@param headers? table
+---@param body string?
+---@param callback function?
+---@param headers table?
 ---@return integer
 function http.send(method, url, body, callback, headers) end
 
@@ -169,3 +129,37 @@ function http.escape_html(text) end
 ---@param text string
 ---@return string
 function http.unescape_html(text) end
+
+---A request being built, returned by `http.request`. Every method except `send` changes the request and returns it, so calls can be chained.
+---@class HttpRequest
+HttpRequest = {}
+
+---Sets the HTTP method. The default is "GET".
+---@param verb string
+---@return HttpRequest
+function HttpRequest:method(verb) end
+
+---Adds a request header.
+---@param name string
+---@param value string
+---@return HttpRequest
+function HttpRequest:header(name, value) end
+
+---Sets the request body.
+---@param text string
+---@return HttpRequest
+function HttpRequest:body(text) end
+
+---Parses the response body as JSON into the `json` field of the callback's table. The field is absent when parsing fails.
+---@return HttpRequest
+function HttpRequest:accept_json() end
+
+---Sets the timeout in milliseconds, clamped to 250..120000.
+---@param timeout integer
+---@return HttpRequest
+function HttpRequest:timeout_ms(timeout) end
+
+---Sends the request and returns its id for `http.cancel`.
+---@param callback function?
+---@return integer
+function HttpRequest:send(callback) end
