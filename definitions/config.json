@@ -4,13 +4,14 @@
   "settings": {
     "Lua.runtime.version": "Lua 5.4",
     "Lua.runtime.special": { "require": "require" },
-    "Lua.workspace.library": [ "generated" ],
+    "Lua.workspace.library": [ "library" ],
     "Lua.diagnostics.globals": [
       "events", "ui", "render", "entities", "players", "abilities", "modifiers",
       "world", "usercmd", "net", "particles", "panorama", "schema", "hero",
-      "sound", "game", "color", "vec2", "vec3", "angle", "timer", "sys", "fs",
+      "sound", "game", "timer", "sys", "fs",
       "json", "storage", "http", "hooks", "log", "anim", "config", "input",
-      "menu", "script"
+      "menu", "script",
+      "Color", "Vec2", "Vec3", "Angle"
     ],
     "Lua.runtime.builtin": {
       "io": "disable",
