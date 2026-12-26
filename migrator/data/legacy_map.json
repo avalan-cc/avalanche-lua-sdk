@@ -4,7 +4,6 @@
   "namespaces": [
     { "old": "Render",           "new": "render" },
     { "old": "HERO_LIB",         "new": "players" },
-    { "old": "HERO",             "new": "players" },
     { "old": "ChannelFire",      "new": "net" },
     { "old": "CHANNEL",          "new": "net" },
     { "old": "EntityList",       "new": "entities" },
@@ -47,10 +46,6 @@
     { "old": "Storage",          "new": "storage" },
     { "old": "HTTP",             "new": "http" },
     { "old": "Http",             "new": "http" },
-    { "old": "Vec2",             "new": "vec2" },
-    { "old": "Vec3",             "new": "vec3" },
-    { "old": "Angle",            "new": "angle" },
-    { "old": "Color",            "new": "color" },
     { "old": "Input",            "new": "input" },
     { "old": "Animation",        "new": "anim" },
     { "old": "Anim",             "new": "anim" },
