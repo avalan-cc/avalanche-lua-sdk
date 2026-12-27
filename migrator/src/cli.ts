@@ -61,7 +61,7 @@ function usage(): string {
         '  --stdin           Read from stdin, write result to stdout.',
         '  --report <path>   Write JSON change report to <path>.',
         '  --map <path>      Override the legacy-map JSON path.',
-        '  --no-manifest     Skip -- @name / @api / @permission header injection.',
+        '  --no-manifest     Skip --@name / @api / @permission header injection.',
         '  --no-requires     Skip "local events = require(\'events\')" injection.',
         '  -h, --help        Show this help.',
     ].join('\n');

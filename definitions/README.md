@@ -19,10 +19,10 @@ Everything under `generated/` is produced by CI from the manifest at build time.
 Every v2 script starts with:
 
 ```lua
--- @name my_script
--- @api 2
--- @permission default
--- @hero hero_bebop   -- optional: load only when that hero is played
+--@name my_script
+--@api 2
+--@permission default
+--@hero hero_bebop   -- optional: load only when that hero is played
 ```
 
 Then `require` works for any other v2 module:

@@ -1,7 +1,7 @@
--- @name esp_box
--- @version 1.0.0
--- @api 2
--- @permission entities
+--@name esp_box
+--@version 1.0.0
+--@api 2
+--@permission entities
 
 local events = require('events')
 local players = require('players')

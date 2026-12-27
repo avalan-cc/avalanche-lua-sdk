@@ -60,13 +60,13 @@ Applied in this order:
 3. **Namespace renames** (`Render.*` -> `render.*`, `HERO_LIB.*` -> `players.*`,
    `ChannelFire.*` -> `net.*`, etc.). Only matches a legacy prefix when followed by
    `.`, `[`, `(`, or `:` so bare locals named like a legacy namespace are left alone.
-4. **Manifest header** (`manifest.ts`) — if the top of the file lacks both `-- @name`
-   and `-- @api`, prepend:
+4. **Manifest header** (`manifest.ts`) — if the top of the file lacks both `--@name`
+   and `--@api`, prepend:
 
    ```
-   -- @name <derived-from-filename-or-first-local>
-   -- @api 2
-   -- @permission <inferred-caps>
+   --@name <derived-from-filename-or-first-local>
+   --@api 2
+   --@permission <inferred-caps>
    ```
 
    Capabilities are inferred by regex: any call to `net.*`, `usercmd.*`, `schema.*`,

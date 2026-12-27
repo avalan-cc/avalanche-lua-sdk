@@ -20,8 +20,21 @@ const HEADER_SCAN_LINES = 20;
 
 export function hasHeaderTag(src: string, tag: string): boolean {
     const lines = src.split(/\r?\n/, HEADER_SCAN_LINES);
-    const re = new RegExp(`^\\s*--\\s*@?${tag}\\b`, 'i');
+    const re = new RegExp(`^\\s*--@${tag}\\b`);
     return lines.some((line) => re.test(line));
+}
+
+// The engine reads only `--@key`; `-- @key` and `--@Key` are plain comments to it.
+export function normalizeHeaderTags(src: string): string {
+    const lines = src.split('\n');
+    const end = Math.min(lines.length, HEADER_SCAN_LINES);
+    for (let i = 0; i < end; i++) {
+        lines[i] = lines[i]!.replace(
+            /^(\s*)--\s*@(name|version|api|permission|hero|author|description)\b/i,
+            (_m, indent: string, key: string) => `${indent}--@${key.toLowerCase()}`,
+        );
+    }
+    return lines.join('\n');
 }
 
 export function deriveName(src: string, filePath: string | undefined): string {
@@ -51,7 +64,8 @@ export function inferCapabilities(src: string, map: LegacyMap): string[] {
     return [...caps].sort();
 }
 
-export function ensureHeader(src: string, filePath: string | undefined, map: LegacyMap): HeaderInjection {
+export function ensureHeader(original: string, filePath: string | undefined, map: LegacyMap): HeaderInjection {
+    const src = normalizeHeaderTags(original);
     const alreadyHasName = hasHeaderTag(src, 'name');
     const alreadyHasApi = hasHeaderTag(src, 'api');
     const alreadyHasPermission = hasHeaderTag(src, 'permission');
@@ -62,21 +76,21 @@ export function ensureHeader(src: string, filePath: string | undefined, map: Leg
     };
 
     let out = src;
-    let changed = false;
+    let changed = src !== original;
 
     if (alreadyHasApi) {
-        const apiV1Re = /^\s*--\s*@?api\s+1\b[^\n]*/im;
+        const apiV1Re = /^\s*--@api\s+1\b[^\n]*/m;
         if (apiV1Re.test(out)) {
-            out = out.replace(apiV1Re, '-- @api 2');
+            out = out.replace(apiV1Re, '--@api 2');
             changed = true;
         }
     }
 
     const lines: string[] = [];
-    if (!alreadyHasName) lines.push(`-- @name ${header.name}`);
-    if (!alreadyHasApi) lines.push(`-- @api 2`);
+    if (!alreadyHasName) lines.push(`--@name ${header.name}`);
+    if (!alreadyHasApi) lines.push(`--@api 2`);
     if (!alreadyHasPermission && header.permissions.length > 0) {
-        lines.push(`-- @permission ${header.permissions.join(', ')}`);
+        lines.push(`--@permission ${header.permissions.join(', ')}`);
     }
 
     if (lines.length > 0) {

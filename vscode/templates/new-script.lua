@@ -1,4 +1,4 @@
--- @api 2
+--@api 2
 --@name __NAME__
 --@version 0.1.0
 --@author you

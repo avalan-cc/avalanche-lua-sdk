@@ -1,6 +1,6 @@
--- @name my_menu_tab
--- @version 1.0.0
--- @api 2
+--@name my_menu_tab
+--@version 1.0.0
+--@api 2
 
 local menu = require('menu')
 local ui = require('ui')

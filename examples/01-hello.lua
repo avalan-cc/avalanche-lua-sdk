@@ -1,6 +1,6 @@
--- @name hello_overlay
--- @version 1.0.0
--- @api 2
+--@name hello_overlay
+--@version 1.0.0
+--@api 2
 
 local events = require('events')
 local render = require('render')

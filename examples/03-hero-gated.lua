@@ -1,8 +1,8 @@
--- @name bebop_combo
--- @version 1.0.0
--- @api 2
--- @permission usercmd-write
--- @hero hero_bebop
+--@name bebop_combo
+--@version 1.0.0
+--@api 2
+--@permission usercmd-write
+--@hero hero_bebop
 
 local events = require('events')
 local usercmd = require('usercmd')
