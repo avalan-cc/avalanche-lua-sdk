@@ -123,7 +123,12 @@ async function readDiscovery(): Promise<DiscoveryInternal> {
     }
     if (d.pipe.length > PIPE_NAME_MAX_LEN) throw new BridgeError('bridge discovery: pipe name too long');
     if (!PIPE_NAME_RE.test(d.pipe)) throw new BridgeError('bridge discovery: pipe name has invalid format');
-    const token = Buffer.from(d.token, 'utf8');
+    // Token is RFC 4648 base64 in the discovery file; the DLL's pipe server
+    // expects the 32 raw bytes it decodes to (see Pipe.hpp wire format).
+    const token = Buffer.from(d.token, 'base64');
+    if (token.length !== 32) {
+        throw new BridgeError(`bridge discovery: token must decode to 32 bytes, got ${token.length}`);
+    }
     return {
         pipe: d.pipe,
         token,
@@ -221,17 +226,18 @@ export async function bridgeCall(request: BridgeRequest, perCallTimeoutMs?: numb
             socket.on('error', e => done(new BridgeError(`bridge socket error: ${(e as Error).message}`, e)));
             socket.on('connect', () => {
                 try {
-                    // First line: token verbatim, as a Buffer so we can wipe it after send.
-                    // Concat with newline so both bytes leave in one write, and the source
-                    // buffer can be zeroed immediately once the copy is enqueued.
-                    const nlBuf = Buffer.from('\n', 'utf8');
-                    const payload = Buffer.concat([discovery.token, nlBuf]);
-                    discovery.token.fill(0);
-                    socket.write(payload, () => {
-                        payload.fill(0);
-                    });
-                    // Second line: request JSON.
-                    socket.write(JSON.stringify({ op: request.op, args: request.args ?? {} }) + '\n');
+                    // 1) Cookie: 32 raw bytes, no delimiter (Pipe.hpp wire format).
+                    socket.write(discovery.token, () => { discovery.token.fill(0); });
+
+                    // 2) Request frame: [u32_le len][u32_le op_len][op][args]
+                    //    len counts everything after itself (= 4 + op_len + args_len).
+                    const opBuf = Buffer.from(request.op, 'utf8');
+                    const argsBuf = Buffer.from(JSON.stringify(request.args ?? {}), 'utf8');
+                    const len = 4 + opBuf.length + argsBuf.length;
+                    const header = Buffer.alloc(8);
+                    header.writeUInt32LE(len, 0);
+                    header.writeUInt32LE(opBuf.length, 4);
+                    socket.write(Buffer.concat([header, opBuf, argsBuf]));
                 } catch (e) {
                     done(new BridgeError('failed to send request', e));
                 }
@@ -243,21 +249,23 @@ export async function bridgeCall(request: BridgeRequest, perCallTimeoutMs?: numb
                     return;
                 }
                 chunks.push(buf);
-                // Newline-delimited single response frame.
-                const joined = Buffer.concat(chunks).toString('utf8');
-                const nl = joined.indexOf('\n');
-                if (nl >= 0) {
-                    const payload = joined.slice(0, nl);
-                    try {
-                        const parsed = JSON.parse(payload) as BridgeResponse;
-                        if (typeof parsed.ok !== 'boolean') {
-                            done(new BridgeError('bridge response missing "ok" field'));
-                            return;
-                        }
-                        done(null, parsed);
-                    } catch (e) {
-                        done(new BridgeError('bridge response is not valid JSON', e));
+                // Reply frame: [u32_le len][body bytes].
+                const joined = Buffer.concat(chunks);
+                if (joined.length < 4) return;
+                const bodyLen = joined.readUInt32LE(0);
+                if (joined.length < 4 + bodyLen) return;
+                const body = joined.subarray(4, 4 + bodyLen).toString('utf8');
+                try {
+                    const parsed = JSON.parse(body) as BridgeResponse & { err?: string };
+                    // DLL emits {"err":"..."} on failure, {"ok":true,...} on success.
+                    if (typeof parsed.err === 'string') {
+                        done(null, { ok: false, error: parsed.err } as BridgeResponse);
+                        return;
                     }
+                    if (typeof parsed.ok !== 'boolean') parsed.ok = true;
+                    done(null, parsed);
+                } catch (e) {
+                    done(new BridgeError('bridge response is not valid JSON', e));
                 }
             });
             socket.on('end', () => {
