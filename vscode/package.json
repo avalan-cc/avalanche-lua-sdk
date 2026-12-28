@@ -4,7 +4,16 @@
   "description": "Lua 5.4 authoring + live bridge for Avalanche scripts",
   "version": "0.0.1",
   "publisher": "avalan-cc",
-  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/avalan-cc/avalanche-lua-sdk.git",
+    "directory": "vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/avalan-cc/avalanche-lua-sdk/issues"
+  },
+  "homepage": "https://github.com/avalan-cc/avalanche-lua-sdk/tree/main/vscode#readme",
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Programming Languages"],
   "extensionDependencies": ["sumneko.lua"],
