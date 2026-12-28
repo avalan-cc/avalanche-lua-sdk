@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { createServer, TOOLS } from './server.js';
-
-const PKG_NAME = '@avalan-cc/lua-sdk-mcp';
-const PKG_VERSION = '0.1.0';
+import { PKG_NAME, PKG_VERSION } from './version.js';
 
 function printHelp(): void {
     const lines: string[] = [];
@@ -18,6 +16,11 @@ function printHelp(): void {
     lines.push('  AVL_MANIFEST_URL         CDN URL for api.json (24h cached locally)');
     lines.push('  AVL_MANIFEST             Local manifest override (dev)');
     lines.push('  AVL_MANIFEST_FALLBACK    Local manifest to try after snapshot (dev)');
+    lines.push('  AVL_SCRIPTS_DIR          User scripts root(s) for the script file tools');
+    lines.push('  AVL_SCHEMA_DUMP          Schema dump for lookup_class/lookup_enum (dev)');
+    lines.push('  AVL_BRIDGE_HTTP          1 opens the queue bridge the game polls (default off)');
+    lines.push('  AVL_BRIDGE_PORT          Queue bridge loopback port (default 9477)');
+    lines.push('  AVL_BRIDGE_COMMAND_TIMEOUT_MS  Queue command timeout (default 10000)');
     lines.push('  LOCALAPPDATA             Windows local-app-data; bridge discovery lives at');
     lines.push('                           %LOCALAPPDATA%\\Avalanche\\livebridge.json');
     lines.push('');
