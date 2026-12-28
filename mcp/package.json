@@ -1,6 +1,6 @@
 {
-  "name": "@avalan-cc/lua-sdk-mcp",
-  "version": "0.1.0",
+  "name": "@avalancc/lua-sdk-mcp",
+  "version": "0.2.0",
   "description": "MCP stdio server for the Avalanche Lua SDK: manifest-backed API lookup, type-check, migration, and a secured live-bridge pipe to the running game.",
   "type": "module",
   "bin": {
@@ -8,7 +8,8 @@
   },
   "files": [
     "dist",
-    "snapshot"
+    "snapshot",
+    "data"
   ],
   "scripts": {
     "build": "tsc -p .",
