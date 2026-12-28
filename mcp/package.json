@@ -1,15 +1,40 @@
 {
   "name": "@avalancc/lua-sdk-mcp",
-  "version": "0.2.1",
-  "description": "MCP stdio server for the Avalanche Lua SDK: manifest-backed API lookup, type-check, migration, and a secured live-bridge pipe to the running game.",
+  "version": "0.2.2",
+  "description": "MCP stdio server for the Avalanche Lua SDK: 34 tools for API lookup, type-check, migration, live script management and a secured named-pipe bridge to the running game.",
   "type": "module",
+  "license": "MIT",
+  "homepage": "https://github.com/avalan-cc/avalanche-lua-sdk/tree/main/mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/avalan-cc/avalanche-lua-sdk.git",
+    "directory": "mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/avalan-cc/avalanche-lua-sdk/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "avalanche",
+    "deadlock",
+    "lua",
+    "lua5.4",
+    "game-scripting"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
   "bin": {
     "avl-mcp": "./dist/index.js"
   },
   "files": [
     "dist",
     "snapshot",
-    "data"
+    "data",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
   ],
   "scripts": {
     "build": "tsc -p .",

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.2 — 2026-12-27
+
+Docs + packaging only. No code change vs 0.2.1.
+
+- Explicit `files` whitelist now includes `README.md`, `CHANGELOG.md`, `LICENSE` so npm's version-level metadata picks them up (the 0.2.1 publish ended with an empty version-level readme on registry.npmjs.org even though the tarball contained it).
+- Added `publishConfig.access: public`, `license: MIT`, `homepage`, `repository`, `bugs`, `keywords` fields so npmjs.com renders the sidebar correctly.
+
 ## 0.2.1 — 2026-12-27
 
 Wire-protocol fix for the live pipe bridge.
