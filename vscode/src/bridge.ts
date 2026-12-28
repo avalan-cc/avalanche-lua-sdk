@@ -5,7 +5,7 @@
 //   It contains at minimum:
 //     {
 //       "name":  "av-lb-<16 hex>",
-//       "token": "<per-session auth token>",
+//       "token": "<RFC 4648 base64; decodes to exactly 32 raw bytes>",
 //       "api_version": 2,
 //       "created": "<ISO-8601>"
 //     }
@@ -15,10 +15,19 @@
 //   locally as `\\.\pipe\<validated-name>` — a full path from the discovery
 //   file is never trusted.
 //
-// Wire protocol:
-//   Line-delimited JSON (each message ends with LF). The first line we send is the
-//   token verbatim. After the token is accepted the server streams events and
-//   responses, each a single JSON object on its own line.
+// Wire protocol (matches dll/.../Pipe.hpp and mcp/src/bridge.ts):
+//   1) Cookie: on connect, write the 32 raw bytes of the base64-decoded token,
+//      no delimiter.
+//   2) Request frame: [uint32_le len][uint32_le op_len][op_bytes][args_bytes]
+//      where `len = 4 + op_len + args_len` (len counts everything after itself).
+//      `op` is a UTF-8 string, `args` is UTF-8 JSON.
+//   3) Reply frame: [uint32_le len][body_bytes]. `body` is UTF-8 JSON — either
+//      `{"err":"..."}` on failure or `{"ok":true, ...}` on success. Replies
+//      arrive in request order; there is no id correlation on the wire.
+//
+// Server-pushed events are NOT supported by the current DLL. `subscribe` and
+// `unsubscribe` therefore reject with a clear error until the DLL side ships
+// them (expected DLL >= 0.3.0).
 
 import * as net from 'net';
 import * as fs from 'fs';
@@ -29,6 +38,9 @@ import { EventEmitter } from 'events';
 export const BUNDLED_API_VERSION = 2;
 
 const PIPE_NAME_RE = /^av-lb-[0-9a-f]{16}$/;
+const MAX_REPLY_BYTES = 8 * 1024 * 1024;
+export const EVENTS_UNSUPPORTED_MSG =
+    'live event streaming requires DLL >= 0.3.0; not available yet';
 
 export interface DiscoveryRecord {
     name: string;
@@ -37,18 +49,13 @@ export interface DiscoveryRecord {
     created?: string;
 }
 
-export interface BridgeRequest {
-    id: number;
-    method: string;
-    params?: unknown;
-}
-
+// Shape returned by `request()`. The DLL emits either `{"err":"..."}` (mapped
+// to `{ok:false, error:"..."}`) or `{"ok":true, ...}` (any further fields are
+// preserved on the returned object).
 export interface BridgeResponse {
-    id?: number;
-    event?: string;
-    result?: unknown;
-    error?: { code: number; message: string };
-    payload?: unknown;
+    ok: boolean;
+    error?: string;
+    [key: string]: unknown;
 }
 
 export interface ScriptErrorPayload {
@@ -129,9 +136,11 @@ export function auditDiscoveryAcl(discoveryPath: string): string | null {
 }
 
 interface PendingRequest {
+    op: string;
     resolve: (value: BridgeResponse) => void;
     reject: (err: Error) => void;
     timer: NodeJS.Timeout;
+    timedOut: boolean;
 }
 
 export interface BridgeOptions {
@@ -142,10 +151,9 @@ export interface BridgeOptions {
 
 export class LiveBridgeClient extends EventEmitter {
     private socket: net.Socket | null = null;
-    private readonly pending = new Map<number, PendingRequest>();
-    private readonly buffer: string[] = [];
-    private carry = '';
-    private nextId = 1;
+    // FIFO queue — replies come back in request order with no id on the wire.
+    private readonly pending: PendingRequest[] = [];
+    private carry: Buffer = Buffer.alloc(0);
     private readonly tokens: { tokens: number; last: number };
     private readonly capacity: number;
     private readonly refillPerMs: number;
@@ -161,18 +169,28 @@ export class LiveBridgeClient extends EventEmitter {
     async connect(): Promise<void> {
         if (this.connected) return;
         const discovery = readDiscovery(this.options.discoveryPath);
+        const tokenBytes = Buffer.from(discovery.token, 'base64');
+        if (tokenBytes.length !== 32) {
+            throw new Error(
+                `bridge discovery: token must decode to 32 bytes, got ${tokenBytes.length}`,
+            );
+        }
         const pipeTarget = '\\\\.\\pipe\\' + discovery.name;
         await new Promise<void>((resolve, reject) => {
             const sock = net.createConnection({ path: pipeTarget });
             const onError = (err: Error) => {
                 sock.removeAllListeners();
+                try { tokenBytes.fill(0); } catch { /* ignore */ }
                 reject(err);
             };
             sock.once('error', onError);
             sock.once('connect', () => {
                 sock.removeListener('error', onError);
-                sock.write(discovery.token + '\n', (writeErr) => {
+                // Cookie: 32 raw bytes, no delimiter.
+                sock.write(tokenBytes, (writeErr) => {
+                    try { tokenBytes.fill(0); } catch { /* ignore */ }
                     if (writeErr) {
+                        try { sock.destroy(); } catch { /* ignore */ }
                         reject(writeErr);
                         return;
                     }
@@ -186,85 +204,121 @@ export class LiveBridgeClient extends EventEmitter {
 
     private attach(sock: net.Socket): void {
         this.socket = sock;
-        sock.setEncoding('utf8');
-        sock.on('data', (chunk) => this.onData(typeof chunk === 'string' ? chunk : chunk.toString('utf8')));
+        sock.setNoDelay(true);
+        sock.on('data', (chunk: Buffer) => this.onData(chunk));
         sock.on('close', () => this.onClose());
         sock.on('error', (err) => this.emit('error', err));
     }
 
-    private onData(chunk: string): void {
-        this.carry += chunk;
-        let idx: number;
-        while ((idx = this.carry.indexOf('\n')) >= 0) {
-            const line = this.carry.slice(0, idx).trim();
-            this.carry = this.carry.slice(idx + 1);
-            if (line.length === 0) continue;
-            this.dispatch(line);
+    private onData(chunk: Buffer): void {
+        this.carry = this.carry.length === 0 ? chunk : Buffer.concat([this.carry, chunk]);
+        while (this.carry.length >= 4) {
+            const bodyLen = this.carry.readUInt32LE(0);
+            if (bodyLen > MAX_REPLY_BYTES) {
+                this.emit(
+                    'error',
+                    new Error(`bridge reply exceeds size cap (${bodyLen} > ${MAX_REPLY_BYTES})`),
+                );
+                this.carry = Buffer.alloc(0);
+                if (this.socket) {
+                    try { this.socket.destroy(); } catch { /* ignore */ }
+                }
+                return;
+            }
+            if (this.carry.length < 4 + bodyLen) return;
+            const body = this.carry.subarray(4, 4 + bodyLen).toString('utf8');
+            this.carry = this.carry.subarray(4 + bodyLen);
+            this.dispatch(body);
         }
     }
 
-    private dispatch(line: string): void {
-        let msg: BridgeResponse;
+    private dispatch(body: string): void {
+        const pending = this.pending.shift();
+        if (!pending) {
+            this.emit('error', new Error('bridge sent a reply with no pending request'));
+            return;
+        }
+        clearTimeout(pending.timer);
+        if (pending.timedOut) {
+            // The caller has already been told the request timed out; swallow
+            // the late reply to keep the FIFO aligned with the server's view.
+            return;
+        }
+        let parsed: Record<string, unknown>;
         try {
-            msg = JSON.parse(line) as BridgeResponse;
+            parsed = JSON.parse(body) as Record<string, unknown>;
         } catch (err) {
-            this.emit('error', new Error(`bridge sent non-JSON line: ${(err as Error).message}`));
+            pending.reject(
+                new Error(`bridge reply is not valid JSON: ${(err as Error).message}`),
+            );
             return;
         }
-        if (typeof msg.id === 'number' && this.pending.has(msg.id)) {
-            const pending = this.pending.get(msg.id);
-            if (pending) {
-                clearTimeout(pending.timer);
-                this.pending.delete(msg.id);
-                pending.resolve(msg);
-            }
+        if (typeof parsed.err === 'string') {
+            pending.resolve({ ok: false, error: parsed.err });
             return;
         }
-        if (typeof msg.event === 'string') {
-            this.emit('event', msg.event, msg.payload);
-            this.emit(`event:${msg.event}`, msg.payload);
-        }
+        const response: BridgeResponse = {
+            ...parsed,
+            ok: typeof parsed.ok === 'boolean' ? parsed.ok : true,
+        };
+        pending.resolve(response);
     }
 
     private onClose(): void {
         this.connected = false;
         this.socket = null;
-        for (const [, p] of this.pending) {
+        while (this.pending.length > 0) {
+            const p = this.pending.shift();
+            if (!p) break;
             clearTimeout(p.timer);
-            p.reject(new Error('bridge connection closed'));
+            if (!p.timedOut) p.reject(new Error('bridge connection closed'));
         }
-        this.pending.clear();
+        this.carry = Buffer.alloc(0);
         this.emit('close');
     }
 
     private acquireToken(): boolean {
         const now = Date.now();
         const elapsed = now - this.tokens.last;
-        this.tokens.tokens = Math.min(this.capacity, this.tokens.tokens + elapsed * this.refillPerMs);
+        this.tokens.tokens = Math.min(
+            this.capacity,
+            this.tokens.tokens + elapsed * this.refillPerMs,
+        );
         this.tokens.last = now;
         if (this.tokens.tokens < 1) return false;
         this.tokens.tokens -= 1;
         return true;
     }
 
-    async request(method: string, params?: unknown): Promise<BridgeResponse> {
+    async request(op: string, args?: Record<string, unknown>): Promise<BridgeResponse> {
         if (!this.connected || !this.socket) throw new Error('bridge not connected');
         if (!this.acquireToken()) throw new Error('bridge rate limit exceeded');
-        const id = this.nextId++;
-        const payload: BridgeRequest = { id, method, params };
-        const line = JSON.stringify(payload) + '\n';
+
+        const opBuf = Buffer.from(op, 'utf8');
+        const argsBuf = Buffer.from(JSON.stringify(args ?? {}), 'utf8');
+        const len = 4 + opBuf.length + argsBuf.length;
+        const header = Buffer.alloc(8);
+        header.writeUInt32LE(len, 0);
+        header.writeUInt32LE(opBuf.length, 4);
+        const frame = Buffer.concat([header, opBuf, argsBuf]);
         const socket = this.socket;
+
         return new Promise<BridgeResponse>((resolve, reject) => {
+            let entry: PendingRequest | null = null;
             const timer = setTimeout(() => {
-                if (this.pending.delete(id)) {
-                    reject(new Error(`bridge request ${method} timed out`));
-                }
+                // Leave the entry in the FIFO so the eventual reply gets
+                // paired with it and discarded, keeping us aligned with the
+                // server's reply order.
+                if (entry) entry.timedOut = true;
+                reject(new Error(`bridge request "${op}" timed out`));
             }, this.options.requestTimeoutMs ?? 10_000);
-            this.pending.set(id, { resolve, reject, timer });
-            socket.write(line, (err) => {
+            entry = { op, resolve, reject, timer, timedOut: false };
+            this.pending.push(entry);
+            socket.write(frame, (err) => {
                 if (err) {
                     clearTimeout(timer);
-                    this.pending.delete(id);
+                    const idx = entry ? this.pending.indexOf(entry) : -1;
+                    if (idx >= 0) this.pending.splice(idx, 1);
                     reject(err);
                 }
             });
@@ -279,12 +333,16 @@ export class LiveBridgeClient extends EventEmitter {
         return this.request('script_manage', { action: 'reload', name });
     }
 
-    async subscribe(event: string): Promise<BridgeResponse> {
-        return this.request('trace.subscribe', { event });
+    // The DLL does not emit server-pushed events yet. These are preserved on
+    // the public API so callers (e.g. diagnostics.ts) compile, but they reject
+    // with a clear error rather than sending a request that the DLL would
+    // simply treat as an unknown op.
+    async subscribe(_event: string): Promise<BridgeResponse> {
+        throw new Error(EVENTS_UNSUPPORTED_MSG);
     }
 
-    async unsubscribe(event: string): Promise<BridgeResponse> {
-        return this.request('trace.unsubscribe', { event });
+    async unsubscribe(_event: string): Promise<BridgeResponse> {
+        throw new Error(EVENTS_UNSUPPORTED_MSG);
     }
 
     isConnected(): boolean {
@@ -299,6 +357,5 @@ export class LiveBridgeClient extends EventEmitter {
                 // nothing further to do during teardown
             }
         }
-        this.buffer.length = 0;
     }
 }

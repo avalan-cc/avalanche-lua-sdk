@@ -190,8 +190,10 @@ async function cmdRunFileInGame(output: vscode.OutputChannel): Promise<void> {
         const bridge = await ensureBridge(output);
         const name = path.basename(editor.document.fileName, path.extname(editor.document.fileName));
         const res = await bridge.runLua(editor.document.getText(), name);
-        if (res.error) {
-            void vscode.window.showErrorMessage(`Avalanche run_lua failed: ${res.error.message}`);
+        if (!res.ok) {
+            void vscode.window.showErrorMessage(
+                `Avalanche run_lua failed: ${res.error ?? 'unknown error'}`,
+            );
         } else {
             void vscode.window.showInformationMessage(`Avalanche: sent ${name}.lua to the bridge.`);
         }
@@ -217,8 +219,10 @@ async function cmdReloadScriptInGame(output: vscode.OutputChannel): Promise<void
     try {
         const bridge = await ensureBridge(output);
         const res = await bridge.reloadByName(name.trim());
-        if (res.error) {
-            void vscode.window.showErrorMessage(`Avalanche reload failed: ${res.error.message}`);
+        if (!res.ok) {
+            void vscode.window.showErrorMessage(
+                `Avalanche reload failed: ${res.error ?? 'unknown error'}`,
+            );
         } else {
             void vscode.window.showInformationMessage(`Avalanche: reloaded ${name}.`);
         }

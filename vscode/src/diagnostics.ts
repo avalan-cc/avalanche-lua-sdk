@@ -2,6 +2,13 @@
 // panel. The bridge emits an object shaped like `ScriptErrorPayload`; we map
 // each to a single `vscode.Diagnostic` on either the script's source file (when
 // known) or the active editor as a fallback.
+//
+// NOTE: the current DLL wire protocol does not support server-pushed events,
+// so `bridge.subscribe()` rejects with EVENTS_UNSUPPORTED_MSG. `enable()`
+// therefore fails with that message and the toggle degrades gracefully until
+// the DLL ships the event channel. The scripting logic below (listener wiring,
+// diagnostic mapping) is kept so turning events on once the DLL supports them
+// is a one-line change inside `enable()`.
 
 import * as vscode from 'vscode';
 import * as path from 'path';
@@ -29,6 +36,10 @@ export class LiveDiagnostics implements vscode.Disposable {
         this.handler = (payload) => this.onScriptError(payload as ScriptErrorPayload);
         this.bridge.on(`event:${EVENT}`, this.handler);
         try {
+            // bridge.subscribe() currently rejects with EVENTS_UNSUPPORTED_MSG
+            // because the DLL does not push events yet. When it does, this
+            // call will register the subscription and the handler above will
+            // receive `event:script_error` emissions.
             await this.bridge.subscribe(EVENT);
         } catch (err) {
             this.bridge.off(`event:${EVENT}`, this.handler);
