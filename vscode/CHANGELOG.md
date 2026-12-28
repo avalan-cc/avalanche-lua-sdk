@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.2 — 2026-12-27
+
+Docs + packaging only.
+
+- Fleshed-out README with feature list, settings table, and honest scope for the live-bridge commands in this version.
+- Added CHANGELOG, LICENSE (MIT), repository/homepage/bugs metadata, and dropped `private:true` so Marketplace tooling accepts the package.
+- No runtime behaviour change from 0.0.1.
+
 ## 0.0.1 — 2026-12-27
 
 Initial scaffold release.
