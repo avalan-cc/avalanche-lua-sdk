@@ -3,7 +3,7 @@ import { bridgeCall } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_screenshot';
-export const description = 'Live: capture a screenshot of the running game. Returns a base64 image blob.';
+export const description = 'Not served by current game builds (raises until a build adds screenshots). Live: capture a screenshot of the running game. Returns a base64 image blob.';
 export const readOnly = true;
 
 export const inputShape = {

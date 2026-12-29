@@ -24,14 +24,14 @@ streaming. The extension registers three commands against it:
 - `Avalanche: Reload Script in Game`
 - `Avalanche: Toggle Live Diagnostics`
 
-These depend on a running game with Developer Mode → **Enable live bridge** turned on, and they
-authenticate against the session token written to `%LOCALAPPDATA%\Avalanche\livebridge.json`.
+These need a running game with **Settings > Developer Mode** turned on, and they authenticate
+with the session token the game writes to `%LOCALAPPDATA%\Avalanche\livebridge.json`.
 
-**v0.0.1 note.** The pipe client in this version pre-dates the final DLL wire protocol. Until
-the next release, use the sibling [`@avalancc/lua-sdk-mcp`](https://www.npmjs.com/package/@avalancc/lua-sdk-mcp)
-MCP server for live interaction — it speaks the current protocol and exposes 34 tools for API
-lookup, script management, menu read/write and run-Lua. The scaffold, settings pin and snippets
-in this extension work standalone and need no bridge.
+Run Current File sends the file to the game's custom script folder and loads or reloads it, so
+its callbacks keep running; a load error shows in the Avalanche output. Reload takes the script's
+file name without `.lua`. Live diagnostics wait on event streaming, which the game does not send
+yet. For running snippets, reading logs, entities and settings from an AI assistant, use the
+sibling [`@avalancc/lua-sdk-mcp`](https://www.npmjs.com/package/@avalancc/lua-sdk-mcp) server.
 
 ## Requirements
 

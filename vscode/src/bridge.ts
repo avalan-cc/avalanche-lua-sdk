@@ -4,14 +4,14 @@
 //   The running DLL writes a JSON discovery file to `avalancheLua.pipeDiscoveryPath`.
 //   It contains at minimum:
 //     {
-//       "name":  "av-lb-<16 hex>",
+//       "pipe":  "av-lb-<16 hex>",
 //       "token": "<RFC 4648 base64; decodes to exactly 32 raw bytes>",
 //       "api_version": 2,
 //       "created": "<ISO-8601>"
 //     }
-//   A legacy `pipe` field holding the full `\\.\pipe\<name>` path is accepted
-//   for compatibility, but only its trailing segment is used and it is subject
-//   to the same strict validation as `name`. The connect target is always built
+//   `pipe` holds the pipe's name. A `name` field, or a `pipe` holding a full
+//   `\\.\pipe\<name>` path, is read the same way: only the trailing segment is
+//   used and it must pass the strict name check. The connect target is always built
 //   locally as `\\.\pipe\<validated-name>` — a full path from the discovery
 //   file is never trusted.
 //
@@ -86,8 +86,7 @@ export function readDiscovery(discoveryPath: string): DiscoveryRecord {
     if (typeof parsed.name === 'string') {
         candidateName = parsed.name;
     } else if (typeof parsed.pipe === 'string') {
-        const m = /[\\/]([^\\/]+)$/.exec(parsed.pipe);
-        if (m) candidateName = m[1];
+        candidateName = parsed.pipe.split(/[\\/]/).pop();
     }
     if (typeof candidateName !== 'string' || !PIPE_NAME_RE.test(candidateName)) {
         throw new Error(`discovery file ${abs}: invalid pipe name`);
@@ -325,12 +324,13 @@ export class LiveBridgeClient extends EventEmitter {
         });
     }
 
-    async runLua(source: string, scriptName?: string): Promise<BridgeResponse> {
-        return this.request('run_lua', { source, name: scriptName });
+    /** Write `source` to the game's custom script folder as `<script>.lua` and load or reload it. */
+    async pushScript(script: string, source: string): Promise<BridgeResponse> {
+        return this.request('script.manage', { action: 'push_custom', script, source });
     }
 
-    async reloadByName(name: string): Promise<BridgeResponse> {
-        return this.request('script_manage', { action: 'reload', name });
+    async reloadByName(script: string): Promise<BridgeResponse> {
+        return this.request('script.manage', { action: 'reload', script });
     }
 
     // The DLL does not emit server-pushed events yet. These are preserved on

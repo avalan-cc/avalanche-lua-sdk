@@ -1,6 +1,6 @@
 {
   "name": "@avalancc/lua-sdk-mcp",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "description": "MCP stdio server for the Avalanche Lua SDK: 34 tools for API lookup, type-check, migration, live script management and a secured named-pipe bridge to the running game.",
   "type": "module",
   "license": "MIT",

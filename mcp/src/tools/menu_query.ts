@@ -3,7 +3,7 @@ import { bridgeCall } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_menu_query';
-export const description = 'Live: read a menu value by dot-path (e.g. "aim.fov"). Omit path to dump the whole tree.';
+export const description = 'Live: read a config value by dot-path (e.g. "aim.fov"), with its type and, for a choice setting, its choices. Omit path to list every setting with its type and value.';
 export const readOnly = true;
 
 export const inputShape = {

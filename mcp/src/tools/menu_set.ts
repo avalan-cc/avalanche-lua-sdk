@@ -3,7 +3,7 @@ import { bridgeCall } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_menu_set';
-export const description = 'Live: write a menu value by dot-path. Values are typed JSON; strings pass through unchanged.';
+export const description = 'Live: write a config value by dot-path (as avl_menu_query lists them). Bool, number and text settings take that JSON type; a choice setting takes its label or index. Safety-gated and hidden settings are refused.';
 export const readOnly = false;
 
 export const inputShape = {

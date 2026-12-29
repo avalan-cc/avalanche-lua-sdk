@@ -5,7 +5,7 @@ import { strictValidate } from '../validate.js';
 import { PKG_VERSION } from '../version.js';
 
 export const name = 'avl_get_version';
-export const description = 'Build info: this SDK server, the Lua API manifest it answers from, and the game DLL when one is connected through the queue bridge. Does not raise when no game is connected: bridge_connected is false and bridge_error says why.';
+export const description = 'Build info: this SDK server, the Lua API manifest it answers from, and the game DLL when one is connected. Does not raise when no game is connected: bridge_connected is false and bridge_error says why.';
 export const readOnly = true;
 
 export const inputShape = {};

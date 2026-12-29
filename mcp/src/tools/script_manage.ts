@@ -3,12 +3,12 @@ import { bridgeCall } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_script_manage';
-export const description = 'Live: list, load, reload, unload, or push a custom Lua script to the running game. Script bytes are passed inline as a UTF-8 string; nothing is ever shelled out.';
+export const description = 'Live: list, load, reload, unload, or push a custom Lua script to the running game. push_custom writes the source to the game\'s custom script folder as <script>.lua and loads (or reloads) it; the reply carries the script\'s loaded state and its error when it failed. Script bytes are passed inline as a UTF-8 string; nothing is ever shelled out.';
 export const readOnly = false;
 
 export const inputShape = {
     action: z.enum(['list', 'load', 'reload', 'unload', 'push_custom']).describe('What to do.'),
-    script: z.string().min(1).max(256).optional().describe('Script id; required for load/reload/unload/push_custom.'),
+    script: z.string().regex(/^(?![. ])[^\\/:*?"<>|\x00-\x1f\x7f-\uffff]{1,64}(?<![. ])$/).optional().describe('Script file name without .lua, as the list action returns it (no path separators); required for load/reload/unload/push_custom.'),
     source: z.string().max(1 * 1024 * 1024).optional().describe('Lua source for push_custom. Max 1 MiB.'),
 };
 

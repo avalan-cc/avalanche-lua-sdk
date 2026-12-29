@@ -3,7 +3,7 @@ import { queueCallParsed } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_get_event_log';
-export const description = 'Live: recent events the game has already captured from the events v2 bus, oldest first. Passive: unlike avl_trace_event it installs nothing and returns at once.';
+export const description = 'Not served by current game builds (raises until a build adds the event log). Live: recent events the game has already captured from the events v2 bus, oldest first. Passive: unlike avl_trace_event it installs nothing and returns at once.';
 export const readOnly = true;
 
 export const inputShape = {

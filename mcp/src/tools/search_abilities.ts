@@ -5,7 +5,7 @@ import { scoreMatch } from '../fuzzy.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_search_abilities';
-export const description = 'Fuzzy-search the abilities database by ability name, hero or class. Live: reads the running game through the queue bridge; with no game connected it answers from the static abilities snapshot when the package ships one, else raises.';
+export const description = 'Fuzzy-search the abilities database by ability name, hero or class. Live: reads the running game when it serves abilities; otherwise it answers from the static abilities snapshot when the package ships one, else raises.';
 export const readOnly = true;
 
 export const inputShape = {

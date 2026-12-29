@@ -61,7 +61,7 @@ export async function readAbilitySnapshot(): Promise<AbilitySnapshot | null> {
 }
 
 /**
- * Run `live`; when the bridge is off or no game is polling, answer from the
+ * Run `live`; when no game is connected or it does not serve abilities, answer from the
  * static snapshot instead. Any other live failure (timeout, game error, bad
  * payload) propagates: a connected game is the authority.
  */

@@ -3,7 +3,7 @@ import { bridgeCall } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_schema_read';
-export const description = 'Live: read a schema field descriptor (offset, type, flags, parent) for "class.field", resolved via the schema binding system — never from hard-coded offsets.';
+export const description = 'Live: read a schema field descriptor (offset and type) for "class.field", resolved via the schema binding system — never from hard-coded offsets.';
 export const readOnly = true;
 
 export const inputShape = {

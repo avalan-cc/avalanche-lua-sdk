@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 — 2026-12-28
+
+The live tools now work against a game build with Developer Mode on.
+
+- Every live tool goes through the named pipe. The loopback HTTP queue is gone, with `AVL_BRIDGE_HTTP` and `AVL_BRIDGE_PORT`; no port is ever opened.
+- `avl_run_lua` returns the snippet's return values, its print/log lines, and the error with a traceback. `scope: "persist"` loads the source as a running script under `name`. The scratch budget is 500 ms at most.
+- `avl_script_manage` `push_custom` writes the script to the game's custom script folder and loads or reloads it; a script that fails to load answers with its error.
+- `avl_get_hero_abilities` and `avl_get_modifiers` run as Lua in the game.
+- Settings paths are `tab/name`; dotted paths are accepted. Choice settings take a label or an index.
+- `avl_trace_event`, `avl_screenshot` and `avl_get_event_log` are not served by current game builds. The abilities tools answer from the snapshot.
+- Needs a game build with bridge version 2 (`avl_get_version` shows `bridge_connected`).
+
 ## 0.2.2 — 2026-12-27
 
 Docs + packaging only. No code change vs 0.2.1.

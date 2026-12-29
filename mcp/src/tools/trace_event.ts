@@ -3,7 +3,7 @@ import { bridgeCall } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_trace_event';
-export const description = 'Live: install a one-shot trace on a named event (CreateMove, PaintTraverse, etc.). The bridge records params for up to duration_ms (default 500) and returns the captured frames.';
+export const description = 'Not served by current game builds (raises until a build adds event tracing). Live: install a one-shot trace on a named event (CreateMove, PaintTraverse, etc.). The bridge records params for up to duration_ms (default 500) and returns the captured frames.';
 export const readOnly = false;
 
 export const inputShape = {

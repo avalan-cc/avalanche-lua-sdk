@@ -2,7 +2,7 @@
   "name": "avalanche-lua-sdk",
   "displayName": "Avalanche Lua SDK",
   "description": "Lua 5.4 authoring + live bridge for Avalanche scripts",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "publisher": "avalan-cc",
   "license": "MIT",
   "repository": {

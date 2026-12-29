@@ -4,7 +4,7 @@ import { queueCallParsed } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_get_ability_info';
-export const description = 'One ability in full: its properties and upgrade tiers. Live: reads the running game through the queue bridge; with no game connected it answers from the static abilities snapshot when the package ships one, else raises.';
+export const description = 'One ability in full: its properties and upgrade tiers. Live: reads the running game when it serves abilities; otherwise it answers from the static abilities snapshot when the package ships one, else raises.';
 export const readOnly = true;
 
 export const inputShape = {

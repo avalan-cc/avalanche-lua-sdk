@@ -5,9 +5,8 @@ the game:
 
 - 12 work with no game running: API lookup, type-check, migration, schema class and enum lookup,
   and script files on disk.
-- 10 talk to the running game over a Windows named pipe.
-- 12 talk to the running game through the queue bridge, which the game polls. The queue bridge is
-  off by default; see [Queue bridge](#queue-bridge).
+- 22 talk to the running game over a Windows named pipe, once Developer Mode is on in the game;
+  see [Live bridge](#live-bridge).
 
 ## Install / build
 
@@ -39,9 +38,7 @@ npx -y @avalancc/lua-sdk-mcp
 | `AVL_MANIFEST_FALLBACK` | Last-ditch local manifest tried after the bundled snapshot. |
 | `AVL_SCRIPTS_DIR` | User scripts root for the script file tools. One or more absolute directories separated by `;`; the first is the default. Unset: `%LOCALAPPDATA%\Avalanche\scripts`. The root must already exist. |
 | `AVL_SCHEMA_DUMP` | Schema dump file for `avl_lookup_class` / `avl_lookup_enum` (dev); same path rule as `AVL_MANIFEST`. Unset: `data/dump.json` in the package. |
-| `AVL_BRIDGE_HTTP` | `1` turns the queue bridge on. Anything else leaves it off and no port is opened. |
-| `AVL_BRIDGE_PORT` | Queue bridge loopback port. Default `9477`. |
-| `AVL_BRIDGE_COMMAND_TIMEOUT_MS` | How long a queued command waits for the game's result. Default `10000`. |
+| `AVL_BRIDGE_COMMAND_TIMEOUT_MS` | How long a live tool waits for the game's reply. Default `10000`. |
 | `LOCALAPPDATA` | Standard Windows path; bridge discovery read from `%LOCALAPPDATA%\Avalanche\livebridge.json`. |
 
 The on-disk manifest cache lives at `%LOCALAPPDATA%\Avalanche\mcp-cache\api-manifest.json`
@@ -61,7 +58,7 @@ A tool either returns its result or fails with a named error (`BridgeNotConnecte
 | `avl_search_api` | no | yes | Fuzzy search function names + descriptions. |
 | `avl_get_api` | no | yes | Full entry for one function or whole namespace. |
 | `avl_get_doc` | no | yes | Guide/example corpus lookup by id or topic. |
-| `avl_get_diagnostics` | pipe | yes | Recent structured Lua errors. |
+| `avl_get_diagnostics` | yes | yes | Recent error lines from the script console. |
 | `avl_get_version` | no | yes | SDK, manifest and (when connected) DLL build info. Never raises for a missing game. |
 
 ### Scripts
@@ -73,8 +70,8 @@ A tool either returns its result or fails with a named error (`BridgeNotConnecte
 | `avl_write_script` | no | no | Create a script file; replaces one only with `overwrite: true`. |
 | `avl_delete_script` | no | no | Delete one script file. |
 | `avl_new_script` | no | no | Scaffold from a template: `basic`, `aimbot`, `visual`, `menu-heavy`, `library`. |
-| `avl_reload_scripts` | queue | no | Reload every loaded script. |
-| `avl_script_manage` | pipe | no | list / load / reload / unload / push_custom for one script. |
+| `avl_reload_scripts` | yes | no | Reload every loaded custom script. |
+| `avl_script_manage` | yes | no | list / load / reload / unload / push_custom for one script. |
 
 The file tools only touch `.lua` files inside the scripts root. A path with a `..` segment, an
 absolute path outside the root, or a path that leaves the root through a link or junction is
@@ -86,9 +83,9 @@ refused. Files are capped at 1 MiB.
 | --- | --- | --- | --- |
 | `avl_lookup_class` | no | yes | Class, full inheritance chain, every field with its kind. |
 | `avl_lookup_enum` | no | yes | Enum with every name and value. |
-| `avl_schema_read` | pipe | yes | Resolve `class.field` through schema binding. |
-| `avl_search_abilities` | queue, else snapshot | yes | Fuzzy search abilities by name, hero or class. |
-| `avl_get_ability_info` | queue, else snapshot | yes | One ability: properties and upgrades. |
+| `avl_schema_read` | yes | yes | Resolve `class.field` through schema binding. |
+| `avl_search_abilities` | snapshot | yes | Fuzzy search abilities by name, hero or class. |
+| `avl_get_ability_info` | snapshot | yes | One ability: properties and upgrades. |
 
 `avl_lookup_class` and `avl_lookup_enum` read the manifest's `schema` section and fall back to
 `data/dump.json`. Both use one shape:
@@ -102,36 +99,36 @@ refused. Files are capped at 1 MiB.
 
 A field may carry an explicit `kind`; without one the kind is derived from the type text. The
 ability tools fall back to `snapshot/abilities.json`
-(`{ "abilities": [{ "name", "hero", "class", "properties"?, "upgrades"? }] }`) only when the queue
-bridge is off or no game is polling. With neither source they raise `AbilityDataError`.
+(`{ "abilities": [{ "name", "hero", "class", "properties"?, "upgrades"? }] }`): current game builds
+do not serve the abilities database live. Without the snapshot they raise `AbilityDataError`.
 
 ### Game
 
 | Tool | Needs game | Read-only | What it does |
 | --- | --- | --- | --- |
-| `avl_game_status` | pipe | yes | Connection + api_version/build/map/local hero. |
-| `avl_game_query` | pipe | yes | Enumerate live entities of a class. |
-| `avl_get_entities` | queue | yes | Entities filtered by kind and distance. |
-| `avl_get_hero_abilities` | queue | yes | A hero's abilities: slot, level, cooldown, can_cast. |
-| `avl_get_modifiers` | queue | yes | Modifiers on an entity. |
-| `avl_get_local_player` | queue | yes | Local player slot, hero, team, health, position. |
-| `avl_get_logs` | queue | yes | Recent script console output. |
-| `avl_get_event_log` | queue | yes | Recent captured events. |
+| `avl_game_status` | yes | yes | Connection, API version, whether a match is running, local hero. |
+| `avl_game_query` | yes | yes | Enumerate live entities of a class. |
+| `avl_get_entities` | yes | yes | Entities filtered by kind and distance. |
+| `avl_get_hero_abilities` | yes | yes | A hero's abilities: slot, level, cooldown, can_cast. |
+| `avl_get_modifiers` | yes | yes | Modifiers on an entity. |
+| `avl_get_local_player` | yes | yes | Local player slot, hero, team, health, position. |
+| `avl_get_logs` | yes | yes | Recent script console output. |
+| `avl_get_event_log` | not served yet | yes | Recent captured events. |
 
 ### Menu
 
 | Tool | Needs game | Read-only | What it does |
 | --- | --- | --- | --- |
-| `avl_menu_query` | pipe | yes | Read menu value by dot-path. |
-| `avl_menu_set` | pipe | no | Write menu value by dot-path. |
-| `avl_get_config` | queue | yes | Read a config value by path segments, with type and existence. |
-| `avl_set_config` | queue | no | Write a config value; the game validates it against the menu schema. |
+| `avl_menu_query` | yes | yes | Read a setting by path, or list every setting with its type and value. |
+| `avl_menu_set` | yes | no | Write a setting by path. |
+| `avl_get_config` | yes | yes | Read a config value by path segments, with type and existence. |
+| `avl_set_config` | yes | no | Write a config value; the game validates it against the menu schema. |
 
 ### Run
 
 | Tool | Needs game | Read-only | What it does |
 | --- | --- | --- | --- |
-| `avl_run_lua` | pipe | no | Run a Lua snippet in scratch or persist scope. |
+| `avl_run_lua` | yes | no | Run Lua once in a sandbox and get its return values, output and error; or load it as a running script. |
 | `avl_check_script` | no | yes | Stdlib-less static type-check against the manifest. |
 | `avl_migrate_script` | no | yes | Codemod driven by the manifest's legacy table. |
 
@@ -142,51 +139,60 @@ not start.
 
 | Tool | Needs game | Read-only | What it does |
 | --- | --- | --- | --- |
-| `avl_screenshot` | pipe | yes | Grab a PNG/JPG frame. |
-| `avl_trace_event` | pipe | no | Capture hook params for a bounded window. |
+| `avl_screenshot` | not served yet | yes | Grab a PNG/JPG frame. |
+| `avl_trace_event` | not served yet | no | Capture hook params for a bounded window. |
 
-## Queue bridge
+## Live bridge
 
-Queue-backed tools put a command in a queue inside this process and wait for the game to fetch
-it and post a result. The game side of this is not in a game build yet, so the bridge ships
-switched off: without `AVL_BRIDGE_HTTP=1` no port is opened and every queue-backed tool raises
-`BridgeUnavailableError`.
+Live tools talk to the running game over a named pipe on the same PC. Turn it on in the game:
+**Settings > Developer Mode**. The game then writes `%LOCALAPPDATA%\Avalanche\livebridge.json`
+(pipe name and a session token readable only by your Windows user) and answers requests once per
+rendered frame. Turning Developer Mode off, or closing the game, removes the file.
 
-With `AVL_BRIDGE_HTTP=1` the server listens on `127.0.0.1:<AVL_BRIDGE_PORT>` and expects the game
-to call, from its frame callback:
+Each call opens the pipe, sends the token and one request, and reads one reply:
 
-| Request | Body | Reply |
-| --- | --- | --- |
-| `GET /v1/poll` | none | `200 { "commands": [{ "id", "op", "args", "timeout_ms" }] }`, up to 16 per poll, empty when idle |
-| `POST /v1/result` | `{ "id", "ok", "data"?, "error"? }` | `200 { "ok": true }`, or `404` when the id is unknown or already timed out |
-
-Every request needs `Authorization: Bearer <token>`, where the token is the one the game wrote to
-`livebridge.json`. Each command id is a UUID.
+```
+-> 32 raw token bytes
+-> [u32 len][u32 op_len][op][args JSON]
+<- [u32 len][{"ok":true,"data":...} | {"ok":false,"error":"...","data":...} | {"err":"..."}]
+```
 
 | Outcome | Error |
 | --- | --- |
-| Bridge off, bad port, or port in use | `BridgeUnavailableError` |
-| No authenticated poll in the last 3 s | `BridgeNotConnectedError`, raised at once |
-| No result within the timeout | `BridgeTimeoutError`; says whether the game picked the command up |
+| Game not running, or Developer Mode off | `BridgeNotConnectedError` |
+| The game build does not serve the operation | `BridgeUnavailableError` |
+| No reply within the timeout (the game answers only while it renders frames) | `BridgeTimeoutError` |
 | Game answered `ok: false` | `BridgeCommandError` with the game's error text |
 | Game answered `ok: true` with the wrong payload shape | `BridgeProtocolError` |
 
-Ops and the `data` each must return:
+`avl_run_lua`, `avl_script_manage`, `avl_menu_query`, `avl_menu_set`, `avl_game_query`,
+`avl_schema_read` and `avl_get_diagnostics` return the game's reply as is (`ok`, `data`, `error`)
+instead of raising on `ok: false`.
 
-| Tool | Op | Args | `data` |
-| --- | --- | --- | --- |
-| `avl_reload_scripts` | `scripts.reload_all` | none | `{ reloaded: string[], failed: [{ script, error }] }` |
-| `avl_search_abilities` | `game.abilities` | none | `{ abilities: [{ name, hero, class }] }` |
-| `avl_get_ability_info` | `game.ability_info` | `{ name }` | `{ name, properties, upgrades }` |
-| `avl_get_hero_abilities` | `game.hero_abilities` | `{ hero }` (`"local"` or codename) | `{ hero, abilities: [{ slot, name, level, cooldown, can_cast }] }` |
-| `avl_get_entities` | `game.entities` | `{ limit, kind?, within?, origin? }` | `{ total, entities: [{ handle, kind, class, position }] }` |
-| `avl_get_modifiers` | `game.modifiers` | `{ entity }` (`"local"` or handle) | `{ entity, modifiers: [{ name, duration_remaining, stacks, source }] }` |
-| `avl_get_local_player` | `game.local_player` | none | `{ player_slot, hero, team, health, position }` |
-| `avl_get_logs` | `run.logs` | `{ tail, after_tick? }` | `{ entries: [{ tick, scope, level, text }] }` |
-| `avl_get_event_log` | `trace.event_log` | `{ tail, event? }` | `{ events: [{ tick, name, payload }] }` |
-| `avl_get_version` | `game.version` | none | `{ dll, built_at }` |
-| `avl_get_config` | `menu.get_config` | `{ path }` | `{ path, value, type, exists }` |
-| `avl_set_config` | `menu.set_config` | `{ path, value }` | `{ path, old_value, new_value }` |
+Operations the game serves:
+
+| Op | Args | `data` |
+| --- | --- | --- |
+| `game.status` | none | `{ in_match, lua_ready, api_version, hero?, team?, alive?, match_time? }` |
+| `game.version` | none | `{ dll, built_at, api_version, bridge_version }` |
+| `game.local_player` | none | `{ player_slot, hero, hero_id, team, alive, health, max_health, handle, position, eye_position, view_angles }` |
+| `game.entities` | `{ limit, kind?, within?, origin? }` | `{ total, entities: [{ handle, index, kind, class, designer, team, alive, health, max_health, position }] }` |
+| `game.query` | `{ class, limit, offset }` | same as `game.entities` |
+| `schema.read` | `{ class, field }` | `{ class, field, offset, type }` |
+| `lua.run` | `{ source, scope: "scratch", timeout_ms }` | `{ results: [...], logs: [...] }`; on failure `error` holds the message and traceback, `data.stage` is `compile` or `runtime` |
+| `lua.run` | `{ source, scope: "persist", name? }` | the script's state, as `script.manage` |
+| `script.manage` | `{ action, script?, source? }` | `list`: `{ scripts: [{ script, name, kind, loaded, enabled, error? }] }`; otherwise that one script's entry. A script that fails to load answers `ok: false` with its error. |
+| `scripts.reload_all` | none | `{ reloaded: string[], failed: [{ script, error }] }` |
+| `run.logs` | `{ tail, after_tick? }` | `{ entries: [{ tick, scope, level, text, time }] }` |
+| `diagnostics.get` | `{ limit, script? }` | `{ diagnostics: [...] }`, error lines only |
+| `menu.query`, `menu.get_config` | `{ path?, limit? }` | one setting: `{ path, exists, type, value, choices? }`; no path: `{ total, leaves: [{ path, type, value }] }` |
+| `menu.set`, `menu.set_config` | `{ path, value }` | `{ path, old_value, new_value }` |
+
+A scratch snippet runs on the game thread with a budget of at most 500 ms and is aborted past it.
+`push_custom` writes `<script>.lua` to the game's custom script folder, so the script also shows
+in the in-game script list. Settings are keyed `tab/name`; a dotted path is read the same way.
+Hidden and safety-gated settings cannot be read or written. `avl_get_hero_abilities` and
+`avl_get_modifiers` are built on `lua.run`.
 
 ## Security
 
@@ -197,8 +203,8 @@ Ops and the `data` each must return:
 - The session token from the discovery file is written verbatim as the first bridge message
   and never logged.
 - Each live op is rate-limited at 20 req/s (token bucket).
-- No HTTP listener and no TCP socket unless `AVL_BRIDGE_HTTP=1`. When on, the queue bridge binds
-  `127.0.0.1` only, never `0.0.0.0`, and refuses any request without the session token, with a
-  non-loopback `Host`, or with an `Origin` header (so a web page cannot reach it).
+- No HTTP listener and no TCP socket: the named pipe is the only channel to the game.
+- The game refuses uninject, account, license and operator operations over the bridge whatever
+  the caller sends.
 - Script file tools are confined to the scripts root: `.lua` only, no `..`, no link escapes,
   1 MiB cap, and no overwrite without `overwrite: true`.

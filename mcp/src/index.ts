@@ -18,9 +18,7 @@ function printHelp(): void {
     lines.push('  AVL_MANIFEST_FALLBACK    Local manifest to try after snapshot (dev)');
     lines.push('  AVL_SCRIPTS_DIR          User scripts root(s) for the script file tools');
     lines.push('  AVL_SCHEMA_DUMP          Schema dump for lookup_class/lookup_enum (dev)');
-    lines.push('  AVL_BRIDGE_HTTP          1 opens the queue bridge the game polls (default off)');
-    lines.push('  AVL_BRIDGE_PORT          Queue bridge loopback port (default 9477)');
-    lines.push('  AVL_BRIDGE_COMMAND_TIMEOUT_MS  Queue command timeout (default 10000)');
+    lines.push('  AVL_BRIDGE_COMMAND_TIMEOUT_MS  Wait for a game reply, ms (default 10000)');
     lines.push('  LOCALAPPDATA             Windows local-app-data; bridge discovery lives at');
     lines.push('                           %LOCALAPPDATA%\\Avalanche\\livebridge.json');
     lines.push('');

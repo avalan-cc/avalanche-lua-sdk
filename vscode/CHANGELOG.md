@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.0.4 — 2026-12-28
+
+The bridge commands now work against a game build with Developer Mode on.
+
+- `Avalanche: Run Current File in Game` sends the file to the game's custom script folder and loads or reloads it there. A script that fails to load shows its error in the Avalanche output.
+- `Avalanche: Reload Script in Game` reloads a custom script by its file name.
+- The discovery file's `pipe` field is read as the pipe name.
+- Live diagnostics still wait on event streaming, which the game does not send yet.
+
 ## 0.0.3 — 2026-12-27
 
 Live-bridge wire-protocol fix. The previous release spoke a line-delimited JSON

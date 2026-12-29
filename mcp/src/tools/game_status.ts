@@ -3,7 +3,7 @@ import { bridgeCall, bridgeDiscovery, BridgeError } from '../bridge.js';
 import { strictValidate } from '../validate.js';
 
 export const name = 'avl_game_status';
-export const description = 'Live: ask the game bridge whether we are connected, which api_version/build it is on, the current map, and the local hero.';
+export const description = 'Live: ask the game bridge whether we are connected, the bridge and Lua API versions, whether a match is running, and the local hero, team and match time.';
 export const readOnly = true;
 
 export const inputShape = {};

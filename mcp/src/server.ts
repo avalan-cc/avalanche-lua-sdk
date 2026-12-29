@@ -35,7 +35,6 @@ import * as getEventLog from './tools/get_event_log.js';
 import * as getVersion from './tools/get_version.js';
 import * as getConfig from './tools/get_config.js';
 import * as setConfig from './tools/set_config.js';
-import { startBridgeListener } from './bridge.js';
 import { PKG_NAME, PKG_VERSION } from './version.js';
 
 interface ToolModule<I> {
@@ -80,7 +79,6 @@ export function createServer(): McpServer {
         name: PKG_NAME,
         version: PKG_VERSION,
     });
-    startBridgeListener();
 
     for (const tool of TOOLS) {
         server.registerTool(

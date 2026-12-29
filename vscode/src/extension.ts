@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import { LiveBridgeClient, auditDiscoveryAcl, readDiscovery, BUNDLED_API_VERSION } from './bridge';
 import { LiveDiagnostics } from './diagnostics';
 
+const SCRIPT_NAME_RE = /^(?![. ])[^\\/:*?"<>|\x00-\x1f\x7f-\uffff]{1,64}(?<![. ])$/;
 const SANDBOXED_BUILTINS: readonly string[] = ['io', 'os', 'package', 'debug'];
 
 interface State {
@@ -189,13 +190,19 @@ async function cmdRunFileInGame(output: vscode.OutputChannel): Promise<void> {
     try {
         const bridge = await ensureBridge(output);
         const name = path.basename(editor.document.fileName, path.extname(editor.document.fileName));
-        const res = await bridge.runLua(editor.document.getText(), name);
-        if (!res.ok) {
+        if (!SCRIPT_NAME_RE.test(name)) {
             void vscode.window.showErrorMessage(
-                `Avalanche run_lua failed: ${res.error ?? 'unknown error'}`,
+                `Avalanche: "${name}" cannot be sent: rename the file to plain ASCII, 64 characters at most.`,
             );
+            return;
+        }
+        const res = await bridge.pushScript(name, editor.document.getText());
+        if (!res.ok) {
+            output.appendLine(`${name}.lua: ${res.error ?? 'unknown error'}`);
+            output.show(true);
+            void vscode.window.showErrorMessage(`Avalanche: ${name}.lua failed to load. See the Avalanche output.`);
         } else {
-            void vscode.window.showInformationMessage(`Avalanche: sent ${name}.lua to the bridge.`);
+            void vscode.window.showInformationMessage(`Avalanche: ${name}.lua is running in the game.`);
         }
     } catch (err) {
         output.appendLine(`runFileInGame: ${(err as Error).message}`);
@@ -220,9 +227,9 @@ async function cmdReloadScriptInGame(output: vscode.OutputChannel): Promise<void
         const bridge = await ensureBridge(output);
         const res = await bridge.reloadByName(name.trim());
         if (!res.ok) {
-            void vscode.window.showErrorMessage(
-                `Avalanche reload failed: ${res.error ?? 'unknown error'}`,
-            );
+            output.appendLine(`${name.trim()}: ${res.error ?? 'unknown error'}`);
+            output.show(true);
+            void vscode.window.showErrorMessage(`Avalanche: reloading ${name.trim()} failed. See the Avalanche output.`);
         } else {
             void vscode.window.showInformationMessage(`Avalanche: reloaded ${name}.`);
         }
