@@ -11,3 +11,4 @@ coverage/
 # generated artifacts fetched from CDN at build
 definitions/generated/
 mcp/src/generated/
+mcp/snapshot/manifest.json

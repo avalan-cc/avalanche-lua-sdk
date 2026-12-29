@@ -39,7 +39,8 @@
   "scripts": {
     "build": "tsc -p .",
     "start": "node dist/index.js",
-    "prepublishOnly": "tsc -p ."
+    "snapshot": "node scripts/fetch-snapshot.mjs",
+    "prepack": "tsc -p . && node scripts/fetch-snapshot.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.0",

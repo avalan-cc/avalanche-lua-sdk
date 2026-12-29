@@ -81,11 +81,10 @@ export interface Manifest {
     schema?: ManifestSchema;
 }
 
-const DEFAULT_CDN = 'https://cdn.avalanche-cc.example/api/latest/manifest.json';
+const DEFAULT_CDN = 'https://cdn.avalan.cc/api/lua/manifest/latest.json';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 let inMemory: { manifest: Manifest; fetchedAt: number } | null = null;
-let warnedPlaceholder = false;
 
 function cacheDir(): string {
     const base = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local');
@@ -118,10 +117,159 @@ function snapshotPath(): string {
     return path.join(here, '..', 'snapshot', 'manifest.json');
 }
 
+interface PublishedItem {
+    name: string;
+    full_name?: string;
+    kind?: string;
+    doc?: string;
+    signature?: string;
+    type?: string;
+    readonly?: boolean;
+    since?: string | number;
+    cap?: string;
+    example?: string;
+    deprecated?: string | null;
+    legacy?: string[];
+    legacy_args?: string;
+    value?: unknown;
+    params?: { name: string; type: string; default?: unknown; variadic?: boolean }[];
+    returns?: string[];
+    members?: (PublishedItem & { value?: unknown })[];
+}
+
+interface PublishedNamespace {
+    name: string;
+    doc?: string;
+    functions?: PublishedItem[];
+    classes?: PublishedItem[];
+    enums?: PublishedItem[];
+    constants?: PublishedItem[];
+    events?: PublishedItem[];
+}
+
+function isPublishedShape(namespaces: unknown[]): boolean {
+    return namespaces.some(n => {
+        const ns = n as PublishedNamespace;
+        return 'doc' in ns || 'classes' in ns || 'enums' in ns || 'events' in ns || (ns.functions ?? []).some(f => 'full_name' in f);
+    });
+}
+
+function toFunction(item: PublishedItem, owner: string): ManifestFunction {
+    if (item.kind === 'prop') {
+        return {
+            name: item.name,
+            signature: `${owner}.${item.name}: ${item.type ?? 'any'}${item.readonly ? ' (read-only)' : ''}`,
+            description: `Property. ${item.doc ?? ''}`.trim(),
+            since: item.since,
+            capability: item.cap,
+            legacy_names: item.legacy,
+        };
+    }
+    return {
+        name: item.kind === 'ctor' ? 'new' : item.name,
+        signature: item.signature ?? `${owner}(${(item.params ?? []).map(p => `${p.name}: ${p.type}`).join(', ')})`,
+        description: item.doc,
+        params: (item.params ?? []).map(p => ({
+            name: p.name,
+            type: p.type,
+            default: p.default,
+            optional: p.type.endsWith('?') || p.default !== undefined || p.variadic === true,
+        })),
+        returns: (item.returns ?? []).map(type => ({ type })),
+        since: item.since,
+        deprecated: item.deprecated ?? null,
+        capability: item.cap,
+        example: item.example,
+        legacy_names: item.legacy,
+    };
+}
+
+/**
+ * The published manifest groups functions, classes, enums, constants and events per namespace. The tools read one
+ * flat list of namespaces, so each class becomes a namespace of its members, and enums, constants and events become
+ * guides. A manifest already in the flat shape passes through.
+ */
+function normaliseManifest(raw: unknown): Manifest | null {
+    if (!raw || typeof raw !== 'object' || !Array.isArray((raw as Manifest).namespaces)) return null;
+    const source = raw as { api_version: string | number; namespaces: PublishedNamespace[] };
+    if (!isPublishedShape(source.namespaces)) return raw as Manifest;
+
+    const namespaces: ManifestNamespace[] = [];
+    const guides: ManifestGuide[] = [];
+    const legacy: ManifestLegacy[] = [];
+    const seenLegacy = new Set<string>();
+    const seenClass = new Set<string>();
+    const addLegacy = (item: PublishedItem, fullName: string) => {
+        for (const old of item.legacy ?? []) {
+            if (old === fullName || seenLegacy.has(old)) continue;
+            seenLegacy.add(old);
+            legacy.push({ old, new: fullName, note: item.legacy_args });
+        }
+    };
+
+    for (const ns of source.namespaces) {
+        namespaces.push({
+            name: ns.name,
+            description: ns.doc,
+            functions: (ns.functions ?? []).map(f => toFunction(f, ns.name)),
+        });
+        for (const f of ns.functions ?? []) addLegacy(f, f.full_name ?? `${ns.name}.${f.name}`);
+
+        for (const cls of ns.classes ?? []) {
+            if (seenClass.has(cls.name)) continue;
+            seenClass.add(cls.name);
+            namespaces.push({
+                name: cls.name,
+                description: cls.doc,
+                functions: (cls.members ?? []).map(m => toFunction(m, cls.name)),
+            });
+            for (const m of cls.members ?? []) {
+                if (m.kind !== 'ctor') addLegacy(m, m.full_name ?? `${cls.name}:${m.name}`);
+            }
+        }
+
+        for (const e of ns.enums ?? []) {
+            const fullName = e.full_name ?? `${ns.name}.${e.name}`;
+            const rows = (e.members ?? []).map(m => `- \`${m.name}\` = ${String(m.value)}${m.doc ? `: ${m.doc}` : ''}`);
+            guides.push({
+                id: `enum.${fullName}`,
+                title: `Enum ${fullName}`,
+                markdown: [e.doc ?? '', '', ...rows].join('\n').trim(),
+                tags: ['enum', ns.name],
+            });
+            addLegacy(e, fullName);
+        }
+        for (const c of ns.constants ?? []) {
+            const fullName = c.full_name ?? `${ns.name}.${c.name}`;
+            guides.push({
+                id: `const.${fullName}`,
+                title: `Constant ${fullName}`,
+                markdown: `\`${fullName}\` = ${String(c.value)}\n\n${c.doc ?? ''}`.trim(),
+                tags: ['constant', ns.name],
+            });
+            addLegacy(c, fullName);
+        }
+        for (const ev of ns.events ?? []) {
+            const args = (ev.params ?? []).map(p => `${p.name}: ${p.type}`).join(', ');
+            guides.push({
+                id: `event.${ev.name}`,
+                title: `Event ${ev.name}`,
+                markdown: `\`events.on("${ev.name}", function(${args}) ... end)\`\n\n${ev.doc ?? ''}`.trim(),
+                tags: ['event', ns.name],
+            });
+        }
+        if (ns.doc) {
+            guides.push({ id: `namespace.${ns.name}`, title: `Namespace ${ns.name}`, markdown: ns.doc, tags: ['namespace', ns.name] });
+        }
+    }
+
+    return { api_version: source.api_version, namespaces, guides, legacy };
+}
+
 async function readJson(filePath: string): Promise<Manifest | null> {
     try {
         const text = await fsp.readFile(filePath, 'utf8');
-        return JSON.parse(text) as Manifest;
+        return normaliseManifest(JSON.parse(text));
     } catch {
         return null;
     }
@@ -143,8 +291,7 @@ async function fetchFromCdn(url: string, timeoutMs = 5000): Promise<Manifest | n
         const res = await fetch(url, { signal: controller.signal });
         if (!res.ok) return null;
         const body = await res.json();
-        if (body && typeof body === 'object' && 'namespaces' in body) return body as Manifest;
-        return null;
+        return normaliseManifest(body);
     } catch {
         return null;
     } finally {
@@ -161,7 +308,7 @@ function emptyManifest(): Manifest {
  *   1. In-memory cache if within TTL.
  *   2. `AVL_MANIFEST` env pointing at a local file (dev override).
  *   3. On-disk 24h cache under %LOCALAPPDATA%\Avalanche\mcp-cache.
- *   4. CDN fetch (URL from `AVL_MANIFEST_URL`, else the placeholder with a single warning).
+ *   4. CDN fetch (URL from `AVL_MANIFEST_URL`, else the public manifest).
  *   5. Snapshot bundled at `snapshot/manifest.json`.
  *   6. Empty manifest, so offline tools degrade without crashing.
  */
@@ -192,10 +339,6 @@ export async function loadManifest(): Promise<Manifest> {
     }
 
     const url = process.env.AVL_MANIFEST_URL ?? DEFAULT_CDN;
-    if (!process.env.AVL_MANIFEST_URL && !warnedPlaceholder) {
-        warnedPlaceholder = true;
-        console.error(`[avl-mcp] AVL_MANIFEST_URL not set; using placeholder CDN ${DEFAULT_CDN} — update it.`);
-    }
     const remote = await fetchFromCdn(url);
     if (remote) {
         await writeCache(remote);
@@ -232,7 +375,6 @@ export async function loadManifest(): Promise<Manifest> {
 /** Testing hook — drops the in-memory cache. */
 export function _resetManifestCacheForTest(): void {
     inMemory = null;
-    warnedPlaceholder = false;
 }
 
 /** Thin helper so callers always stamp `api_version` on their result. */
@@ -250,7 +392,7 @@ export function* iterFunctions(manifest: Manifest): IterableIterator<{ namespace
 
 /** Find a `namespace.function` entry. */
 export function findFunction(manifest: Manifest, qualified: string): { namespace: string; fn: ManifestFunction } | null {
-    const dot = qualified.indexOf('.');
+    const dot = qualified.search(/[.:]/);
     if (dot < 0) return null;
     const nsName = qualified.slice(0, dot);
     const fnName = qualified.slice(dot + 1);

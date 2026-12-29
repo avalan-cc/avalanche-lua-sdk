@@ -33,7 +33,7 @@ npx -y @avalancc/lua-sdk-mcp
 
 | Var | Purpose |
 | --- | --- |
-| `AVL_MANIFEST_URL` | Override the CDN URL for the API manifest. When unset the server logs one `console.error` naming the placeholder. |
+| `AVL_MANIFEST_URL` | Override the URL of the API manifest. Default: `https://cdn.avalan.cc/api/lua/manifest/latest.json`. |
 | `AVL_MANIFEST` | Local `api.json` path (dev); overrides CDN for the session. |
 | `AVL_MANIFEST_FALLBACK` | Last-ditch local manifest tried after the bundled snapshot. |
 | `AVL_SCRIPTS_DIR` | User scripts root for the script file tools. One or more absolute directories separated by `;`; the first is the default. Unset: `%LOCALAPPDATA%\Avalanche\scripts`. The root must already exist. |

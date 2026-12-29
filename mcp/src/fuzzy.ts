@@ -1,5 +1,17 @@
-/** Rank `needle` against a primary name and a secondary text. 0 means no match. */
+/** Rank `needle` against a primary name and a secondary text. 0 means no match. A query of several words matches only where every word does. */
 export function scoreMatch(hayName: string, hayDesc: string, needle: string): number {
+    const words = needle.trim().split(/\s+/).filter(Boolean);
+    if (words.length <= 1) return scoreWord(hayName, hayDesc, needle.trim());
+    let total = 0;
+    for (const word of words) {
+        const s = scoreWord(hayName, hayDesc, word);
+        if (s === 0) return 0;
+        total += s;
+    }
+    return total;
+}
+
+function scoreWord(hayName: string, hayDesc: string, needle: string): number {
     const n = needle.toLowerCase();
     const nm = hayName.toLowerCase();
     const dd = hayDesc.toLowerCase();
