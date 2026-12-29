@@ -164,6 +164,15 @@ class RateLimiter {
     }
 }
 
+/** The name the game shows for this client in its Developer Mode panel. */
+let clientName = 'MCP';
+
+/** The game keeps letters, digits, space, '.', '-' and '_', and at most 31 characters. */
+export function setClientName(name: string | undefined): void {
+    const kept = (name ?? '').replace(/[^A-Za-z0-9 ._-]/g, '').slice(0, 31).trim();
+    if (kept) clientName = kept;
+}
+
 const limiters = new Map<string, RateLimiter>();
 
 function limiterFor(op: string): RateLimiter {
@@ -234,7 +243,7 @@ export async function bridgeCall(request: BridgeRequest, perCallTimeoutMs?: numb
                     // 2) Request frame: [u32_le len][u32_le op_len][op][args]
                     //    len counts everything after itself (= 4 + op_len + args_len).
                     const opBuf = Buffer.from(request.op, 'utf8');
-                    const argsBuf = Buffer.from(JSON.stringify(request.args ?? {}), 'utf8');
+                    const argsBuf = Buffer.from(JSON.stringify({ ...(request.args ?? {}), _client: clientName }), 'utf8');
                     const len = 4 + opBuf.length + argsBuf.length;
                     const header = Buffer.alloc(8);
                     header.writeUInt32LE(len, 0);

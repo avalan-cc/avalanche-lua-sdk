@@ -1,6 +1,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ZodRawShape } from 'zod';
 
+import { setClientName } from './bridge.js';
 import * as searchApi from './tools/search_api.js';
 import * as getApi from './tools/get_api.js';
 import * as getDoc from './tools/get_doc.js';
@@ -79,6 +80,7 @@ export function createServer(): McpServer {
         name: PKG_NAME,
         version: PKG_VERSION,
     });
+    server.server.oninitialized = () => setClientName(server.server.getClientVersion()?.name);
 
     for (const tool of TOOLS) {
         server.registerTool(

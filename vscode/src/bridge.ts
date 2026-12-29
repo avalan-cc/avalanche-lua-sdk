@@ -294,7 +294,7 @@ export class LiveBridgeClient extends EventEmitter {
         if (!this.acquireToken()) throw new Error('bridge rate limit exceeded');
 
         const opBuf = Buffer.from(op, 'utf8');
-        const argsBuf = Buffer.from(JSON.stringify(args ?? {}), 'utf8');
+        const argsBuf = Buffer.from(JSON.stringify({ ...(args ?? {}), _client: 'VS Code' }), 'utf8');
         const len = 4 + opBuf.length + argsBuf.length;
         const header = Buffer.alloc(8);
         header.writeUInt32LE(len, 0);
