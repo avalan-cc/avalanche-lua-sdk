@@ -225,12 +225,13 @@ function Angle:up() end
 ---@return number
 function Angle:fov_to(other) end
 
----Result of a trace.
+---Result of a trace. Value-typed: each result is a fresh userdata copy, so a TraceResult a script holds
+---
+---is not overwritten by a later call.
 ---@class TraceResult
 ---@field hit boolean Whether the trace hit something.
 ---@field fraction number Fraction of the way the trace travelled, 0..1.
 ---@field position Vec3 Hit position, or the end position when nothing was hit.
----@field end_pos Vec3 End position of the trace.
 ---@field normal Vec3 Surface normal at the hit.
 ---@field entity Entity Entity hit, or nil for geometry.
 ---@field is_geometry boolean Whether world geometry was hit.

@@ -111,6 +111,13 @@ events.unload = nil
 ---@field on fun(self: Event, handler: fun(script: string))
 events.reloaded = nil
 
+---Fires once in a script when that script is being unloaded, as its last event. Other scripts' unloads do not fire it; use `unload` for those.
+---
+---`reason` is "reload" when the script is loaded again, "user" when it was switched off or removed, "unload" when the engine drops it and "error" when its own load failed.
+---@type Event
+---@field on fun(self: Event, handler: fun(reason: string))
+events.shutdown = nil
+
 ---Fires once per script after the startup scripts have loaded. A script loaded later receives it after its own load.
 ---@type Event
 ---@field on fun(self: Event, handler: fun())

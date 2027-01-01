@@ -96,7 +96,7 @@ function Entity:serial() end
 
 ---Raw 32-bit entity handle, for comparing with engine fields. Resolve one with `entities.by_handle`.
 ---@return integer
-function Entity:handle() end
+function Entity:raw_handle() end
 
 ---Whether the entity still exists.
 ---@return boolean
@@ -110,11 +110,11 @@ function Entity:is_alive() end
 ---@return boolean
 function Entity:is_dormant() end
 
----The entity's class name (`m_iszClassname`).
+---The entity's class name (`m_iszClassname`). Empty when the binding name is missing.
 ---@return string
 function Entity:class_name() end
 
----The designer name (`m_iszClassname`), falling back to the class name.
+---The designer name. Empty when the entity has none.
 ---@return string
 function Entity:designer_name() end
 

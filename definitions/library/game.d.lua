@@ -34,8 +34,8 @@ function game.frame_count() end
 ---@return integer
 function game.tick_count() end
 
----Seconds per tick; 1/64 when the globals are not ready.
----@return number
+---Seconds per tick; nil when the globals are not ready.
+---@return number?
 function game.tick_interval() end
 
 ---Converts ticks to seconds; nil without a tick interval.
@@ -137,8 +137,8 @@ function game.is_minimap_visible() end
 ---@param mode MidbossPanel
 function game.set_midboss_panel(mode) end
 
----Local camera angles (roll 0).
----@return Angle
+---Local camera angles (roll 0); nil when there is no local player.
+---@return Angle?
 function game.view_angles() end
 
 ---Local view origin (the frame eye position, not the pawn eye).

@@ -84,10 +84,10 @@ function schema.field_hash(class_name, field) end
 ---@return table?
 function schema.field_info(class_name, field) end
 
----Type name of field `field`, or "unknown".
+---Type name of field `field`, or nil when the field is unknown.
 ---@param class_name string
 ---@param field string
----@return string
+---@return string?
 function schema.field_type(class_name, field) end
 
 ---Kind of schema type `type_name`.
