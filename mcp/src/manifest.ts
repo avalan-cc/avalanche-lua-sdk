@@ -81,7 +81,7 @@ export interface Manifest {
     schema?: ManifestSchema;
 }
 
-const DEFAULT_CDN = 'https://cdn.avalan.cc/api/lua/manifest/latest.json';
+const DEFAULT_CDN = 'https://cdn.avalanche.pub/api/lua/manifest/latest.json';
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 let inMemory: { manifest: Manifest; fetchedAt: number } | null = null;

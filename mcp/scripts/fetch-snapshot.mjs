@@ -4,7 +4,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const url = process.env.AVL_MANIFEST_URL ?? 'https://cdn.avalan.cc/api/lua/manifest/latest.json';
+const url = process.env.AVL_MANIFEST_URL ?? 'https://cdn.avalanche.pub/api/lua/manifest/latest.json';
 const out = resolve(dirname(fileURLToPath(import.meta.url)), '..', 'snapshot', 'manifest.json');
 
 const res = await fetch(url);
